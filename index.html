@@ -1,0 +1,3538 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#141913" id="metaThemeColor" />
+  <title>Calculadora de Monster — Telemetria de Consumo &amp; Abstinência</title>
+  <link rel="icon" id="dynamicFavicon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23141913'/%3E%3Cpath d='M18 4L7 18h8l-1 10 11-14h-8l1-10z' fill='%2377d136'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-base: #0f130f;
+      --bg-panel: #161c16;
+      --bg-card: #1c241c;
+      --bg-card-alt: #141a14;
+      --bg-input: #0d110d;
+      --accent: #77d136;
+      --accent-dark: #376b1b;
+      --accent-soft: rgba(119, 209, 54, 0.14);
+      --accent-glow: rgba(119, 209, 54, 0.28);
+      --accent-2: #a5f364;
+      --border-soft: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --specular: rgba(255, 255, 255, 0.06);
+      --text-main: #f2f6f0;
+      --text-muted: #9eb09b;
+      --text-dim: #6f806c;
+      --ok: #52d14e;
+      --warn: #f5b031;
+      --danger: #ef4b57;
+      --radius-sm: 9px;
+      --radius-md: 13px;
+      --radius-lg: 16px;
+      --gap: 14px;
+      --transition: 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      --font-display: 'Barlow Condensed', 'Inter', system-ui, sans-serif;
+      --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      font-family: var(--font-body);
+      background-color: var(--bg-base);
+      color: var(--text-main);
+      -webkit-font-smoothing: antialiased;
+      color-scheme: dark;
+    }
+
+    body {
+      min-height: 100vh;
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(ellipse 75% 42% at 50% -10%, var(--accent-glow), transparent 70%),
+        linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
+      background-size: 100% 100%, 30px 30px, 30px 30px;
+      padding: 16px 16px 40px;
+      line-height: 1.45;
+      transition: background-color 0.35s ease;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: var(--gap);
+    }
+
+    /* Confetti canvas */
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #101610;
+      color: var(--text-main);
+      border: 1px solid var(--accent);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), 0 0 20px var(--accent-glow);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* 1. Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent), var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-top-color: var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 12px 16px;
+      flex-wrap: wrap;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.26);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .can-mini-wrap {
+      width: 42px;
+      height: 46px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      filter: drop-shadow(0 4px 10px var(--accent-glow));
+      transition: filter 0.35s ease;
+    }
+
+    .brand h1 {
+      font-family: var(--font-display);
+      font-size: 1.55rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      line-height: 1;
+    }
+
+    .brand h1 span {
+      color: var(--accent);
+      transition: color 0.3s ease;
+    }
+
+    .brand p {
+      font-size: 0.77rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background: var(--bg-input);
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-soft);
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: var(--transition);
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #091008;
+      font-weight: 700;
+      box-shadow: 0 3px 14px var(--accent-glow);
+    }
+
+    .tab-btn svg {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.1;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* 2. Config Bar */
+    .config-bar {
+      background: linear-gradient(180deg, var(--specular), transparent 45%), var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-top-color: var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .config-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1.55fr 0.78fr auto;
+      gap: 12px;
+      align-items: end;
+    }
+
+    @media (max-width: 980px) {
+      .config-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+      .config-actions {
+        grid-column: span 2;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .config-grid {
+        grid-template-columns: 1fr;
+      }
+      .config-actions {
+        grid-column: span 1;
+      }
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .freq-wrap {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px;
+    }
+
+    input[type="number"],
+    input[type="text"],
+    input[type="time"],
+    input[type="datetime-local"],
+    select {
+      width: 100%;
+      height: 40px;
+      padding: 0 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-soft);
+      background: var(--bg-input);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      outline: none;
+      transition: var(--transition);
+    }
+
+    input:focus,
+    select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+    input[type="time"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.85);
+      cursor: pointer;
+    }
+
+    .unit-toggle {
+      display: flex;
+      background: var(--bg-input);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+      height: 40px;
+    }
+
+    .unit-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: var(--transition);
+      white-space: nowrap;
+    }
+
+    .unit-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .price-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .price-prefix {
+      position: absolute;
+      left: 11px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-dim);
+      pointer-events: none;
+    }
+
+    .price-wrap input {
+      padding-left: 34px;
+    }
+
+    .actions-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+
+    .btn-primary,
+    .btn-ghost,
+    .btn-danger-ghost {
+      height: 40px;
+      padding: 0 13px;
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: var(--transition);
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: var(--accent);
+      color: #081007;
+      box-shadow: 0 4px 14px var(--accent-glow);
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .btn-ghost {
+      border: 1px solid var(--border-soft);
+      background: var(--bg-input);
+      color: var(--text-main);
+    }
+
+    .btn-ghost:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .btn-danger-ghost {
+      border: 1px solid rgba(239, 75, 87, 0.35);
+      background: rgba(239, 75, 87, 0.08);
+      color: #ff8e96;
+    }
+
+    .btn-danger-ghost:hover {
+      border-color: var(--danger);
+      background: rgba(239, 75, 87, 0.18);
+      color: #fff;
+    }
+
+    .btn-icon {
+      width: 40px;
+      padding: 0;
+    }
+
+    .btn-primary svg,
+    .btn-ghost svg,
+    .btn-danger-ghost svg {
+      width: 15px;
+      height: 15px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2.1;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+
+    .flavor-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-soft);
+    }
+
+    .flavor-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-soft);
+      background: var(--bg-input);
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .flavor-pill:hover {
+      color: var(--text-main);
+      border-color: var(--border-strong);
+    }
+
+    .flavor-pill.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--text-main);
+      box-shadow: 0 0 12px var(--accent-glow);
+    }
+
+    .flavor-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .custom-strip {
+      display: none;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-soft);
+    }
+
+    .custom-strip.visible {
+      display: grid;
+    }
+
+    @media (max-width: 600px) {
+      .custom-strip {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    /* Cards */
+    .card {
+      background: linear-gradient(180deg, var(--specular), transparent 30%), var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-top-color: var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      font-size: 0.75rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-title::before {
+      content: '';
+      width: 7px;
+      height: 7px;
+      border-radius: 2px;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent-glow);
+    }
+
+    .card-meta {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    /* Layout Grids */
+    .sim-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr);
+      gap: var(--gap);
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .sim-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .col-stack {
+      display: flex;
+      flex-direction: column;
+      gap: var(--gap);
+    }
+
+    /* Period controls */
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      padding: 4px;
+    }
+
+    @media (max-width: 480px) {
+      .segmented {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 7px 4px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .seg-btn:hover {
+      color: var(--text-main);
+    }
+
+    .seg-btn.active {
+      background: var(--accent);
+      color: #091008;
+    }
+
+    .days-slider-row {
+      display: grid;
+      grid-template-columns: 1fr 94px;
+      gap: 10px;
+      align-items: center;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+      height: 6px;
+    }
+
+    /* KPIs */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .kpi-item {
+      background: var(--bg-input);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .kpi-item.hero {
+      grid-column: span 2;
+      background:
+        radial-gradient(circle at 92% 15%, var(--accent-glow), transparent 58%),
+        var(--bg-input);
+      border-color: var(--accent);
+    }
+
+    .kpi-label {
+      font-size: 0.69rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .kpi-value {
+      font-family: var(--font-display);
+      font-size: 1.85rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-main);
+      line-height: 1.05;
+      letter-spacing: 0.01em;
+    }
+
+    .kpi-item.hero .kpi-value {
+      font-size: 2.55rem;
+      color: var(--accent);
+    }
+
+    .kpi-sub {
+      font-size: 0.73rem;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .equiv-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .equiv-chip {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+    }
+
+    /* Risk Gauges */
+    .gauges-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 520px) {
+      .gauges-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .gauge-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 6px;
+    }
+
+    .gauge-box.status-danger {
+      border-color: rgba(239, 75, 87, 0.55);
+      box-shadow: inset 0 0 24px rgba(239, 75, 87, 0.08);
+    }
+
+    .gauge-box.status-warn {
+      border-color: rgba(245, 176, 49, 0.45);
+    }
+
+    .gauge-svg {
+      width: 150px;
+      height: 86px;
+      overflow: visible;
+    }
+
+    .gauge-val {
+      font-family: var(--font-display);
+      font-size: 1.55rem;
+      font-weight: 800;
+      fill: var(--text-main);
+    }
+
+    .gauge-unit {
+      font-size: 0.65rem;
+      font-weight: 700;
+      fill: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .gauge-title {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .gauge-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    .badge-ok { background: rgba(82, 209, 78, 0.16); color: #7ef27a; }
+    .badge-warn { background: rgba(245, 176, 49, 0.18); color: #ffd074; }
+    .badge-danger { background: rgba(239, 75, 87, 0.2); color: #ff8690; }
+
+    /* CDI Chart */
+    .chart-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .cdi-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .cdi-legend {
+      display: flex;
+      gap: 12px;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 3px;
+    }
+
+    .cdi-rate-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    .cdi-rate-wrap input {
+      width: 68px;
+      height: 28px;
+      padding: 0 7px;
+      font-size: 0.78rem;
+    }
+
+    .svg-chart {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .cdi-summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    @media (max-width: 520px) {
+      .cdi-summary {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .mini-stat {
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+    }
+
+    .mini-stat span {
+      display: block;
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .mini-stat strong {
+      font-family: var(--font-display);
+      font-size: 1.35rem;
+      color: var(--text-main);
+    }
+
+    .mini-stat strong.accent {
+      color: var(--accent);
+    }
+
+    /* Smart Swap */
+    .swap-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 720px) {
+      .swap-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .swap-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .swap-tag {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+    }
+
+    .swap-big {
+      font-family: var(--font-display);
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: var(--text-main);
+      line-height: 1.1;
+    }
+
+    .swap-desc {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    /* Physical scale */
+    .physical-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 560px) {
+      .physical-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .phys-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .sugar-packs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 2px;
+    }
+
+    .sugar-pack {
+      width: 14px;
+      height: 18px;
+      border-radius: 3px;
+      background: linear-gradient(180deg, #f3f7f0, #cfd8cc);
+      border: 1px solid rgba(0, 0, 0, 0.25);
+      position: relative;
+    }
+
+    .sugar-pack::after {
+      content: '';
+      position: absolute;
+      inset: 5px 2px 5px;
+      background: var(--accent);
+      opacity: 0.75;
+      border-radius: 1px;
+    }
+
+    .sugar-more {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--accent);
+      align-self: center;
+      margin-left: 3px;
+    }
+
+    /* Table */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 500px;
+      font-size: 0.82rem;
+    }
+
+    thead th {
+      text-align: left;
+      padding: 8px 9px;
+      font-size: 0.69rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border-strong);
+    }
+
+    thead th.num,
+    tbody td.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    tbody tr {
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    tbody tr:last-child {
+      border-bottom: none;
+    }
+
+    tbody tr.highlight-row {
+      background: var(--accent-soft);
+    }
+
+    tbody td {
+      padding: 9px;
+      color: var(--text-main);
+      font-weight: 500;
+    }
+
+    tbody td.period-col {
+      font-weight: 700;
+    }
+
+    tbody td.money-col {
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    /* Bars */
+    .bar-block {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .bar-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 0.8rem;
+    }
+
+    .bar-name {
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .bar-stat {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 11px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-soft);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent-dark), var(--accent), var(--accent-2));
+      border-radius: 999px;
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Tab 2: Quit Timer */
+    .timer-panel {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: var(--gap);
+      align-items: center;
+    }
+
+    @media (max-width: 840px) {
+      .timer-panel {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .timer-blocks {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .t-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border-soft);
+      border-top-color: var(--accent);
+      border-radius: var(--radius-md);
+      padding: 16px 8px;
+      text-align: center;
+      box-shadow: inset 0 10px 24px var(--accent-soft);
+    }
+
+    .t-val {
+      font-family: var(--font-display);
+      font-size: clamp(2rem, 4.2vw, 3.1rem);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-main);
+      line-height: 1;
+    }
+
+    .t-unit {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    .timer-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: var(--bg-card-alt);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 12px;
+    }
+
+    .timer-controls-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .kpi-grid-6 {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 1020px) {
+      .kpi-grid-6 {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    @media (max-width: 540px) {
+      .kpi-grid-6 {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .kpi-grid-6 .kpi-item:first-child {
+      background: radial-gradient(circle at 80% 10%, var(--accent-glow), transparent 65%), var(--bg-input);
+      border-color: var(--accent);
+    }
+
+    .kpi-grid-6 .kpi-item:first-child .kpi-value {
+      color: var(--accent);
+    }
+
+    /* Purchase Goal + Records */
+    .quit-two-col {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: var(--gap);
+    }
+
+    @media (max-width: 840px) {
+      .quit-two-col {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .goal-inputs {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 8px;
+    }
+
+    @media (max-width: 480px) {
+      .goal-inputs {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .records-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 190px;
+      overflow-y: auto;
+    }
+
+    .record-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      font-size: 0.77rem;
+    }
+
+    .record-row strong {
+      color: var(--text-main);
+    }
+
+    .record-row span {
+      color: var(--text-muted);
+    }
+
+    /* Milestones with Science */
+    .milestones-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 860px) {
+      .milestones-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 480px) {
+      .milestones-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .milestone {
+      background: var(--bg-input);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: var(--transition);
+    }
+
+    .milestone.done {
+      border-color: var(--accent);
+      background: linear-gradient(180deg, var(--accent-soft), var(--bg-input));
+    }
+
+    .milestone-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      font-weight: 800;
+    }
+
+    .milestone-badge {
+      font-size: 0.66rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--bg-card);
+      color: var(--text-dim);
+    }
+
+    .milestone.done .milestone-badge {
+      background: var(--accent);
+      color: #081007;
+    }
+
+    .milestone-science {
+      font-size: 0.73rem;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    .milestone-sub {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--text-dim);
+      margin-top: auto;
+      padding-top: 2px;
+    }
+
+    .milestone.done .milestone-sub {
+      color: var(--accent);
+    }
+
+    /* Tab 3: Caffeine & Sleep */
+    .sleep-grid {
+      display: grid;
+      grid-template-columns: 330px minmax(0, 1fr);
+      gap: var(--gap);
+      align-items: start;
+    }
+
+    @media (max-width: 880px) {
+      .sleep-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .dose-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .dose-row {
+      display: grid;
+      grid-template-columns: 1fr 78px 36px;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .sleep-kpis {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 600px) {
+      .sleep-kpis {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(4px);
+      display: grid;
+      place-items: center;
+      padding: 16px;
+      z-index: 900;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 440px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal-box h3 {
+      font-family: var(--font-display);
+      font-size: 1.45rem;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+
+    .modal-box p {
+      font-size: 0.83rem;
+      color: var(--text-muted);
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+
+    /* Footer */
+    .footer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 6px 4px 0;
+      font-size: 0.74rem;
+      color: var(--text-dim);
+    }
+
+    .footer-tools {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .text-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .text-btn:hover {
+      color: var(--accent);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confettiCanvas" aria-hidden="true"></canvas>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <div class="app">
+    <!-- 1. Header -->
+    <header class="header">
+      <div class="brand">
+        <div class="can-mini-wrap" id="canPreview" aria-hidden="true"></div>
+        <div>
+          <h1>Calculadora de <span>Monster</span></h1>
+          <p>Telemetria de consumo, custo de oportunidade, sono e abstinência ao vivo.</p>
+        </div>
+      </div>
+
+      <nav class="tabs" role="tablist" aria-label="Modo da calculadora">
+        <button type="button" class="tab-btn active" role="tab" aria-selected="true" aria-controls="tabSimulate" data-tab="simulate">
+          <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 4 3 5-7"/></svg>
+          Simulador
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="tabQuit" data-tab="quit">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/></svg>
+          Tempo Sem Monster
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="tabSleep" data-tab="sleep">
+          <svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+          Cafeína &amp; Sono
+        </button>
+      </nav>
+    </header>
+
+    <!-- 2. Config Bar -->
+    <section class="config-bar" aria-label="Configurações de consumo">
+      <div class="config-grid">
+        <div class="field">
+          <label for="canQty">Frequência de consumo</label>
+          <div class="freq-wrap">
+            <input type="number" id="canQty" min="0" max="30" step="0.5" value="1" />
+            <div class="unit-toggle" role="group" aria-label="Unidade de frequência">
+              <button type="button" class="unit-btn active" data-unit="day" aria-pressed="true">por dia</button>
+              <button type="button" class="unit-btn" data-unit="week" aria-pressed="false">por semana</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="versionSelect">
+            <span>Lata / Sabor</span>
+            <span id="specQuickMeta" style="color: var(--accent); font-weight: 700;">154mg • 54g aç. • 220kcal</span>
+          </label>
+          <select id="versionSelect"></select>
+        </div>
+
+        <div class="field">
+          <label for="canPrice">Preço por lata</label>
+          <div class="price-wrap">
+            <span class="price-prefix">R$</span>
+            <input type="number" id="canPrice" min="0" max="500" step="0.5" value="11.00" />
+          </div>
+        </div>
+
+        <div class="field config-actions">
+          <label>&nbsp;</label>
+          <div class="actions-row">
+            <button type="button" class="btn-primary" id="btnCard" title="Baixar card em imagem PNG para WhatsApp/Stories">
+              <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>Card PNG</span>
+            </button>
+            <button type="button" class="btn-ghost" id="btnCopy" title="Copiar resumo em texto">
+              <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span>Copiar</span>
+            </button>
+            <button type="button" class="btn-ghost btn-icon" id="btnShareLink" title="Copiar link com esta simulação" aria-label="Copiar link compartilhável">
+              <svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Flavor Pills -->
+      <div class="flavor-pills" id="flavorPills" aria-label="Atalhos de sabores"></div>
+
+      <!-- Custom strip -->
+      <div class="custom-strip" id="customStrip">
+        <div class="field">
+          <label for="customMl">Volume (ml)</label>
+          <input type="number" id="customMl" min="1" step="1" value="473" />
+        </div>
+        <div class="field">
+          <label for="customCaf">Cafeína (mg)</label>
+          <input type="number" id="customCaf" min="0" step="1" value="154" />
+        </div>
+        <div class="field">
+          <label for="customSugar">Açúcar (g)</label>
+          <input type="number" id="customSugar" min="0" step="0.5" value="54" />
+        </div>
+        <div class="field">
+          <label for="customKcal">Calorias (kcal)</label>
+          <input type="number" id="customKcal" min="0" step="1" value="220" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Single semantic main -->
+    <main>
+      <!-- TAB 1: SIMULADOR -->
+      <div id="tabSimulate" role="tabpanel" class="sim-grid">
+        <!-- Left column -->
+        <div class="col-stack">
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Período da Simulação</h2>
+              <span class="card-meta" id="simPeriodLabel">30 dias (1 mês)</span>
+            </div>
+            <div class="segmented" id="periodSegmented">
+              <button type="button" class="seg-btn" data-days="7">1 sem</button>
+              <button type="button" class="seg-btn active" data-days="30">1 mês</button>
+              <button type="button" class="seg-btn" data-days="90">3 meses</button>
+              <button type="button" class="seg-btn" data-days="180">6 meses</button>
+              <button type="button" class="seg-btn" data-days="365">1 ano</button>
+              <button type="button" class="seg-btn" data-days="1825">5 anos</button>
+            </div>
+            <div class="days-slider-row">
+              <input type="range" id="simRange" min="1" max="1825" value="30" aria-label="Dias da simulação" />
+              <input type="number" id="simDays" min="1" max="3650" value="30" aria-label="Número exato de dias" />
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Resumo do Período</h2>
+              <span class="card-meta" id="simSpecTag">Monster Original 473ml</span>
+            </div>
+            <div class="kpi-grid">
+              <div class="kpi-item hero">
+                <span class="kpi-label">Dinheiro gasto no período</span>
+                <span class="kpi-value" id="simMoney">R$ 0,00</span>
+                <span class="kpi-sub" id="simMoneySub">Com base em R$ 11,00 por lata</span>
+                <div class="equiv-chips" id="equivChips"></div>
+              </div>
+              <div class="kpi-item">
+                <span class="kpi-label">Latas consumidas</span>
+                <span class="kpi-value" id="simCans">0</span>
+                <span class="kpi-sub" id="simCansSub">1,00 por dia</span>
+              </div>
+              <div class="kpi-item">
+                <span class="kpi-label">Volume total</span>
+                <span class="kpi-value" id="simVol">0 L</span>
+                <span class="kpi-sub" id="simVolSub">0 ml</span>
+              </div>
+              <div class="kpi-item">
+                <span class="kpi-label">Cafeína total</span>
+                <span class="kpi-value" id="simCaf">0 mg</span>
+                <span class="kpi-sub" id="simCafSub">≈ 0 xícaras de café</span>
+              </div>
+              <div class="kpi-item">
+                <span class="kpi-label">Açúcar total</span>
+                <span class="kpi-value" id="simSugar">0 g</span>
+                <span class="kpi-sub" id="simSugarSub">≈ 0 colheres de chá</span>
+              </div>
+              <div class="kpi-item" style="grid-column: span 2;">
+                <span class="kpi-label">Calorias acumuladas</span>
+                <span class="kpi-value" id="simKcal">0 kcal</span>
+                <span class="kpi-sub" id="simKcalSub">≈ 0 kg de gordura equivalente</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Physical Scale -->
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Escala no Mundo Real</h2>
+              <span class="card-meta">Acumulado no período</span>
+            </div>
+            <div class="physical-grid">
+              <div class="phys-box">
+                <span class="kpi-label">Torre de latas empilhadas</span>
+                <strong style="font-family: var(--font-display); font-size: 1.55rem;" id="physHeight">0 m</strong>
+                <span class="kpi-sub" id="physHeightRef">—</span>
+              </div>
+              <div class="phys-box">
+                <span class="kpi-label">Pacotes de açúcar (1 kg)</span>
+                <strong style="font-family: var(--font-display); font-size: 1.55rem;" id="physSugarCount">0 pacotes</strong>
+                <div class="sugar-packs" id="sugarPacksViz"></div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Right column -->
+        <div class="col-stack">
+          <!-- Risk Gauges -->
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Semáforo Diário de Risco</h2>
+              <span class="card-meta">Referências FDA / OMS</span>
+            </div>
+            <div class="gauges-grid">
+              <div class="gauge-box" id="cafGaugeBox">
+                <svg class="gauge-svg" viewBox="0 0 160 92" aria-hidden="true">
+                  <path d="M 18 80 A 62 62 0 0 1 142 80" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="12" stroke-linecap="round"/>
+                  <path id="cafGaugeArc" d="M 18 80 A 62 62 0 0 1 142 80" fill="none" stroke="#52d14e" stroke-width="12" stroke-linecap="round" stroke-dasharray="194.8" stroke-dashoffset="194.8"/>
+                  <text x="80" y="62" text-anchor="middle" class="gauge-val" id="cafGaugeVal">0</text>
+                  <text x="80" y="79" text-anchor="middle" class="gauge-unit">mg / 400 mg</text>
+                </svg>
+                <span class="gauge-title">Cafeína por dia</span>
+                <span class="gauge-badge badge-ok" id="cafGaugeBadge">Dentro do limite</span>
+              </div>
+
+              <div class="gauge-box" id="sugarGaugeBox">
+                <svg class="gauge-svg" viewBox="0 0 160 92" aria-hidden="true">
+                  <path d="M 18 80 A 62 62 0 0 1 142 80" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="12" stroke-linecap="round"/>
+                  <path id="sugarGaugeArc" d="M 18 80 A 62 62 0 0 1 142 80" fill="none" stroke="#52d14e" stroke-width="12" stroke-linecap="round" stroke-dasharray="194.8" stroke-dashoffset="194.8"/>
+                  <text x="80" y="62" text-anchor="middle" class="gauge-val" id="sugarGaugeVal">0g</text>
+                  <text x="80" y="79" text-anchor="middle" class="gauge-unit">g / 50 g OMS</text>
+                </svg>
+                <span class="gauge-title">Açúcar por dia</span>
+                <span class="gauge-badge badge-ok" id="sugarGaugeBadge">Zero açúcar</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- CDI Opportunity Cost -->
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Custo de Oportunidade (1 a 5 anos)</h2>
+              <div class="cdi-rate-wrap">
+                <label for="cdiRate">CDI a.a.:</label>
+                <input type="number" id="cdiRate" min="0" max="40" step="0.5" value="11.5" />
+                <span>%</span>
+              </div>
+            </div>
+            <div class="chart-box">
+              <div class="cdi-top">
+                <div class="cdi-legend">
+                  <span class="legend-item"><span class="legend-dot" style="background: var(--accent);"></span>Investido no CDI</span>
+                  <span class="legend-item"><span class="legend-dot" style="background: #6c7e69;"></span>Gasto direto</span>
+                </div>
+                <span class="card-meta" id="cdiMonthlyTag">Aporte: R$ 0/mês</span>
+              </div>
+              <svg id="cdiChart" class="svg-chart" viewBox="0 0 540 175" role="img" aria-label="Gráfico de gasto acumulado versus rendimento no CDI em 5 anos"></svg>
+              <div class="cdi-summary">
+                <div class="mini-stat">
+                  <span>Gasto em 5 anos</span>
+                  <strong id="cdiSpent5">R$ 0</strong>
+                </div>
+                <div class="mini-stat">
+                  <span>Investido em 5 anos</span>
+                  <strong class="accent" id="cdiInvest5">R$ 0</strong>
+                </div>
+                <div class="mini-stat">
+                  <span>Só de juros perdidos</span>
+                  <strong id="cdiInterest5">R$ 0</strong>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Smart Swap -->
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Troca Inteligente (Impacto Anual)</h2>
+              <span class="card-meta">Redução de danos e economia</span>
+            </div>
+            <div class="swap-grid" id="swapGrid"></div>
+          </section>
+
+          <!-- Comparison Table -->
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Tabela Comparativa</h2>
+              <span class="card-meta">Projeções fixas</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Período</th>
+                    <th class="num">Latas</th>
+                    <th class="num">Volume</th>
+                    <th class="num">Cafeína</th>
+                    <th class="num">Açúcar</th>
+                    <th class="num">Calorias</th>
+                    <th class="num">Gasto (R$)</th>
+                  </tr>
+                </thead>
+                <tbody id="compBody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- TAB 2: TEMPO SEM MONSTER -->
+      <div id="tabQuit" role="tabpanel" class="col-stack hidden">
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Cronômetro de Abstinência ao Vivo</h2>
+            <span class="card-meta" id="timerStatus">Atualizado a cada segundo</span>
+          </div>
+          <div class="timer-panel">
+            <div class="timer-blocks">
+              <div class="t-box">
+                <div class="t-val" id="tDays">0</div>
+                <div class="t-unit">Dias</div>
+              </div>
+              <div class="t-box">
+                <div class="t-val" id="tHours">00</div>
+                <div class="t-unit">Horas</div>
+              </div>
+              <div class="t-box">
+                <div class="t-val" id="tMinutes">00</div>
+                <div class="t-unit">Minutos</div>
+              </div>
+              <div class="t-box">
+                <div class="t-val" id="tSeconds">00</div>
+                <div class="t-unit">Segundos</div>
+              </div>
+            </div>
+
+            <div class="timer-controls">
+              <div class="field">
+                <label for="quitDate">Data e hora que parou</label>
+                <input type="datetime-local" id="quitDate" />
+              </div>
+              <div class="timer-controls-row">
+                <button type="button" class="btn-danger-ghost" id="btnOpenRelapse" style="flex: 1;">
+                  ↺ Recaída / Reiniciar
+                </button>
+                <button type="button" class="btn-ghost" id="btnCelebrate" title="Disparar comemoração">
+                  🎉 Celebrar
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6 KPIs -->
+        <section class="kpi-grid-6" aria-label="Totais evitados em tempo real">
+          <div class="kpi-item">
+            <span class="kpi-label">Economizado</span>
+            <span class="kpi-value" id="qMoney">R$ 0,00</span>
+            <span class="kpi-sub">dinheiro no bolso</span>
+          </div>
+          <div class="kpi-item">
+            <span class="kpi-label">Latas evitadas</span>
+            <span class="kpi-value" id="qCans">0</span>
+            <span class="kpi-sub" id="qCansSub">0 por dia</span>
+          </div>
+          <div class="kpi-item">
+            <span class="kpi-label">Cafeína evitada</span>
+            <span class="kpi-value" id="qCaf">0 mg</span>
+            <span class="kpi-sub" id="qCafSub">≈ 0 cafés</span>
+          </div>
+          <div class="kpi-item">
+            <span class="kpi-label">Açúcar evitado</span>
+            <span class="kpi-value" id="qSugar">0 g</span>
+            <span class="kpi-sub" id="qSugarSub">≈ 0 colheres</span>
+          </div>
+          <div class="kpi-item">
+            <span class="kpi-label">Calorias evitadas</span>
+            <span class="kpi-value" id="qKcal">0 kcal</span>
+            <span class="kpi-sub" id="qKcalSub">≈ 0 kg gordura</span>
+          </div>
+          <div class="kpi-item">
+            <span class="kpi-label">Volume evitado</span>
+            <span class="kpi-value" id="qVol">0 L</span>
+            <span class="kpi-sub" id="qVolSub">0 ml</span>
+          </div>
+        </section>
+
+        <!-- Purchase Goal + Streak History -->
+        <div class="quit-two-col">
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Meta de Compra com a Economia</h2>
+              <span class="card-meta" id="goalEta">Estimativa</span>
+            </div>
+            <div class="goal-inputs">
+              <div class="field">
+                <label for="goalName">O que você quer comprar?</label>
+                <input type="text" id="goalName" placeholder="Ex: Fone Bluetooth, Monitor, Viagem" maxlength="40" />
+              </div>
+              <div class="field">
+                <label for="goalPrice">Valor da meta</label>
+                <div class="price-wrap">
+                  <span class="price-prefix">R$</span>
+                  <input type="number" id="goalPrice" min="1" step="10" value="350" />
+                </div>
+              </div>
+            </div>
+            <div class="bar-block">
+              <div class="bar-top">
+                <span class="bar-name" id="goalProgressLabel">R$ 0 de R$ 350</span>
+                <span class="bar-stat" id="goalProgressPct">0%</span>
+              </div>
+              <div class="bar-track">
+                <div class="bar-fill" id="goalProgressFill" style="width: 0%;"></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Recordes &amp; Histórico</h2>
+              <span class="card-meta" id="bestStreakMeta">Recorde: 0d</span>
+            </div>
+            <div class="records-list" id="recordsList"></div>
+          </section>
+        </div>
+
+        <!-- Physiological Timeline -->
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Linha do Tempo: O que acontece no corpo</h2>
+            <span class="card-meta" id="nextGoalLabel">Próxima meta: 1 dia</span>
+          </div>
+          <div class="bar-block">
+            <div class="bar-top">
+              <span class="bar-name" id="nextGoalTitle">Avançando rumo a 1 dia</span>
+              <span class="bar-stat" id="nextGoalPct">0%</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill" id="nextGoalFill" style="width: 0%;"></div>
+            </div>
+          </div>
+          <div class="milestones-grid" id="milestonesGrid"></div>
+        </section>
+      </div>
+
+      <!-- TAB 3: CAFEÍNA & SONO -->
+      <div id="tabSleep" role="tabpanel" class="sleep-grid hidden">
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Seus Horários de Consumo</h2>
+            <button type="button" class="btn-ghost" id="btnAddDose" style="height: 30px; padding: 0 10px; font-size: 0.74rem;">+ Lata</button>
+          </div>
+          <div class="dose-list" id="doseList"></div>
+
+          <div class="field" style="padding-top: 8px; border-top: 1px solid var(--border-soft);">
+            <label for="bedTime">
+              <span>Horário que você vai dormir</span>
+              <span id="bedTimeLabel" style="color: var(--accent);">23:00</span>
+            </label>
+            <input type="time" id="bedTime" value="23:00" />
+          </div>
+
+          <div class="field">
+            <label for="halfLife">
+              <span>Meia-vida da cafeína (metabolismo)</span>
+              <span id="halfLifeLabel" style="color: var(--accent);">5,0 horas</span>
+            </label>
+            <input type="range" id="halfLife" min="3.5" max="7" step="0.5" value="5" />
+            <div style="display:flex; justify-content:space-between; font-size:0.68rem; color:var(--text-dim);">
+              <span>Rápido (3,5h)</span>
+              <span>Média (5h)</span>
+              <span>Lento (7h)</span>
+            </div>
+          </div>
+
+          <button type="button" class="btn-ghost" id="btnSyncDoses">
+            Sincronizar com frequência (<span id="syncDoseHint">1 lata</span>)
+          </button>
+        </section>
+
+        <div class="col-stack">
+          <div class="sleep-kpis">
+            <div class="kpi-item">
+              <span class="kpi-label">Cafeína na hora de dormir</span>
+              <span class="kpi-value" id="sleepMgAtBed">0 mg</span>
+              <span class="kpi-sub" id="sleepVerdict">Ideal para o sono (&lt; 50 mg)</span>
+            </div>
+            <div class="kpi-item">
+              <span class="kpi-label">Pico no sangue hoje</span>
+              <span class="kpi-value" id="sleepPeakMg">0 mg</span>
+              <span class="kpi-sub" id="sleepPeakTime">às --:--</span>
+            </div>
+            <div class="kpi-item">
+              <span class="kpi-label">Limite p/ última lata</span>
+              <span class="kpi-value" id="sleepCutoff">--:--</span>
+              <span class="kpi-sub">para dormir abaixo de 50 mg</span>
+            </div>
+          </div>
+
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Curva de Cafeína no Organismo (24h)</h2>
+              <span class="card-meta" id="sleepFlavorMeta">154 mg por lata</span>
+            </div>
+            <div class="chart-box">
+              <div class="cdi-legend">
+                <span class="legend-item"><span class="legend-dot" style="background: var(--accent);"></span>Cafeína ativa (mg)</span>
+                <span class="legend-item"><span class="legend-dot" style="background: #52d14e;"></span>Zona tranquila (&lt; 50 mg)</span>
+                <span class="legend-item"><span class="legend-dot" style="background: #a855f7;"></span>Hora de dormir</span>
+              </div>
+              <svg id="sleepChart" class="svg-chart" viewBox="0 0 640 245" role="img" aria-label="Curva de decaimento da cafeína ao longo do dia"></svg>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer-bar">
+      <span>Valores baseados nos rótulos brasileiros. Dados salvos automaticamente no seu navegador.</span>
+      <div class="footer-tools">
+        <button type="button" class="text-btn" id="btnExportJson">Exportar backup JSON</button>
+        <button type="button" class="text-btn" id="btnImportJson">Importar backup</button>
+        <input type="file" id="importFileInput" accept="application/json" class="hidden" />
+      </div>
+    </footer>
+  </div>
+
+  <!-- Relapse / Reset Modal -->
+  <div class="modal-backdrop hidden" id="relapseModal" role="dialog" aria-modal="true" aria-labelledby="relapseTitle">
+    <div class="modal-box">
+      <h3 id="relapseTitle">Registrar recaída ou reiniciar?</h3>
+      <p id="relapseCurrentInfo">Você está há 0 dias sem Monster. Escolha se deseja salvar essa sequência no seu histórico de recordes antes de zerar.</p>
+      <div class="field">
+        <label for="relapseNote">Motivo / Gatilho (opcional)</label>
+        <input type="text" id="relapseNote" placeholder="Ex: Virada de noite, estresse no trabalho, churrasco..." maxlength="60" />
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-ghost" id="btnCancelRelapse">Cancelar</button>
+        <button type="button" class="btn-ghost" id="btnJustReset">Apenas zerar agora</button>
+        <button type="button" class="btn-primary" id="btnSaveRelapse">Salvar no histórico &amp; zerar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'monster_calc_v3';
+
+      const PRESETS = {
+        original: {
+          name: 'Monster Original 473ml', short: 'Original', ml: 473, heightCm: 15.7,
+          caffeine: 154, sugar: 54, kcal: 220,
+          accent: '#77d136', accent2: '#b3ff70', dark: '#2f5e16', canBody: '#121512', canText: '#77d136'
+        },
+        zero_sugar: {
+          name: 'Monster Zero Sugar 473ml', short: 'Zero Sugar', ml: 473, heightCm: 15.7,
+          caffeine: 154, sugar: 0, kcal: 15,
+          accent: '#59f03c', accent2: '#a6ff96', dark: '#1f5920', canBody: '#101412', canText: '#59f03c'
+        },
+        ultra_white: {
+          name: 'Monster Ultra Zero (White) 473ml', short: 'Ultra White', ml: 473, heightCm: 15.7,
+          caffeine: 147, sugar: 0, kcal: 14,
+          accent: '#d8e7f2', accent2: '#ffffff', dark: '#546673', canBody: '#dce4ea', canText: '#1c262e'
+        },
+        mango_loco: {
+          name: 'Monster Juice Mango Loco 473ml', short: 'Mango Loco', ml: 473, heightCm: 15.7,
+          caffeine: 150, sugar: 54, kcal: 210,
+          accent: '#00c4d6', accent2: '#ffad33', dark: '#0e5866', canBody: '#0c7c93', canText: '#ffb638'
+        },
+        pacific_punch: {
+          name: 'Monster Juice Pacific Punch 473ml', short: 'Pacific Punch', ml: 473, heightCm: 15.7,
+          caffeine: 150, sugar: 52, kcal: 200,
+          accent: '#ef4b57', accent2: '#ff969e', dark: '#6d1f28', canBody: '#8a1e2b', canText: '#f7dec2'
+        },
+        ultra_paradise: {
+          name: 'Monster Ultra Paradise 473ml', short: 'Ultra Paradise', ml: 473, heightCm: 15.7,
+          caffeine: 147, sugar: 0, kcal: 14,
+          accent: '#3be374', accent2: '#a6ffc4', dark: '#186335', canBody: '#279e54', canText: '#eafff0'
+        },
+        ultra_violet: {
+          name: 'Monster Ultra Violet 473ml', short: 'Ultra Violet', ml: 473, heightCm: 15.7,
+          caffeine: 147, sugar: 0, kcal: 14,
+          accent: '#a855f7', accent2: '#d8b4fe', dark: '#4d2375', canBody: '#5b268f', canText: '#f0e2ff'
+        },
+        ultra_rosa: {
+          name: 'Monster Ultra Rosa 473ml', short: 'Ultra Rosa', ml: 473, heightCm: 15.7,
+          caffeine: 147, sugar: 0, kcal: 14,
+          accent: '#f472b6', accent2: '#fbcfe8', dark: '#752751', canBody: '#b83d7e', canText: '#fff0f7'
+        },
+        redbull: {
+          name: 'Red Bull Energy 250ml', short: 'Red Bull', ml: 250, heightCm: 13.4,
+          caffeine: 80, sugar: 27, kcal: 110,
+          accent: '#3b82f6', accent2: '#93c5fd', dark: '#1e3f7a', canBody: '#1e3a78', canText: '#ef4444'
+        },
+        baly: {
+          name: 'Baly Energy 473ml', short: 'Baly 473ml', ml: 473, heightCm: 15.7,
+          caffeine: 151, sugar: 52, kcal: 210,
+          accent: '#f59e0b', accent2: '#fcd34d', dark: '#734808', canBody: '#1b1710', canText: '#f59e0b'
+        },
+        custom: {
+          name: 'Personalizado', short: 'Custom', ml: 473, heightCm: 15.7,
+          caffeine: 154, sugar: 54, kcal: 220,
+          accent: '#64b43e', accent2: '#a5e585', dark: '#305420', canBody: '#1e261d', canText: '#64b43e'
+        }
+      };
+
+      const COMP_PERIODS = [
+        { label: '1 semana (7d)', days: 7 },
+        { label: '1 mês (30d)', days: 30 },
+        { label: '6 meses (180d)', days: 180 },
+        { label: '1 ano (365d)', days: 365 },
+        { label: '5 anos (1.825d)', days: 1825 }
+      ];
+
+      const MILESTONES = [
+        { label: '1 dia', days: 1, science: 'Cafeína residual cai a quase zero; primeiros sinais leves de abstinência podem surgir.' },
+        { label: '3 dias', days: 3, science: 'Pico da dor de cabeça passa e sua glicemia estabiliza sem os picos de açúcar líquido.' },
+        { label: '7 dias', days: 7, science: 'Sono REM e profundo começam a se recuperar; menos ansiedade e palpitações.' },
+        { label: '14 dias', days: 14, science: 'Receptores de adenosina se recalibram — sua energia natural ao acordar volta forte.' },
+        { label: '30 dias', days: 30, science: 'Um mês limpo! Hábito quebrado, tolerância zerada e economia real já aparece no bolso.' },
+        { label: '90 dias', days: 90, science: 'Novo padrão de rotina consolidado; dentes, estômago e ritmo circadiano agradecem.' },
+        { label: '180 dias', days: 180, science: 'Meio ano livre de energéticos — quilos de açúcar e dezenas de litros deixados pra trás.' },
+        { label: '365 dias', days: 365, science: '1 ano completo! Transformação financeira e metabólica de verdade.' }
+      ];
+
+      const EQUIV_ITEMS = [
+        { name: 'hambúrguer artesanal', price: 42 },
+        { name: 'pizza grande', price: 75 },
+        { name: 'mês de streaming', price: 55 },
+        { name: 'mês de academia', price: 120 },
+        { name: 'pote de Whey 900g', price: 135 },
+        { name: 'jogo lançamento AAA', price: 320 },
+        { name: 'fone Bluetooth bom', price: 350 },
+        { name: 'tênis de corrida', price: 650 },
+        { name: 'monitor 144Hz', price: 1200 },
+        { name: 'Nintendo Switch OLED', price: 2100 },
+        { name: 'PS5 Slim', price: 3600 },
+        { name: 'passagem aérea nacional', price: 1400 },
+        { name: 'viagem internacional', price: 7500 },
+        { name: 'moto 160cc 0km', price: 18500 }
+      ];
+
+      function formatDateTimeLocal(date) {
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+      }
+
+      const defaultState = {
+        tab: 'simulate',
+        version: 'original',
+        custom: { ml: 473, caffeine: 154, sugar: 54, kcal: 220 },
+        canQty: 1,
+        unit: 'day',
+        canPrice: 11,
+        simDays: 30,
+        cdiRate: 11.5,
+        quitDate: formatDateTimeLocal(new Date(Date.now() - 3 * 24 * 60 * 60 * 1000)),
+        goalName: 'Fone Bluetooth',
+        goalPrice: 350,
+        relapses: [],
+        celebratedMilestones: [],
+        doses: [{ time: '14:00', cans: 1 }],
+        bedTime: '23:00',
+        halfLife: 5
+      };
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('monster_calc_v2');
+          if (!raw) return structuredCloneSafe(defaultState);
+          const parsed = JSON.parse(raw);
+          // Map v2 version names if migrated
+          if (parsed.version === 'tradicional') parsed.version = 'original';
+          if (parsed.version === 'juice') parsed.version = 'mango_loco';
+          if (parsed.version === 'ultra') parsed.version = 'ultra_white';
+          return {
+            ...structuredCloneSafe(defaultState),
+            ...parsed,
+            custom: { ...defaultState.custom, ...(parsed.custom || {}) },
+            relapses: Array.isArray(parsed.relapses) ? parsed.relapses : [],
+            celebratedMilestones: Array.isArray(parsed.celebratedMilestones) ? parsed.celebratedMilestones : [],
+            doses: Array.isArray(parsed.doses) && parsed.doses.length ? parsed.doses : structuredCloneSafe(defaultState.doses)
+          };
+        } catch (e) {
+          return structuredCloneSafe(defaultState);
+        }
+      }
+
+      function structuredCloneSafe(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      let state = loadState();
+
+      // Apply URL Hash overrides if present
+      function applyHashParams() {
+        if (!location.hash || location.hash.length < 2) return;
+        try {
+          const params = new URLSearchParams(location.hash.slice(1));
+          if (params.has('ver') && PRESETS[params.get('ver')]) state.version = params.get('ver');
+          if (params.has('qty')) state.canQty = Math.max(0, Number(params.get('qty')) || 1);
+          if (params.has('unit') && (params.get('unit') === 'day' || params.get('unit') === 'week')) state.unit = params.get('unit');
+          if (params.has('price')) state.canPrice = Math.max(0, Number(params.get('price')) || 11);
+          if (params.has('days')) state.simDays = Math.min(3650, Math.max(1, Number(params.get('days')) || 30));
+          if (params.has('tab') && ['simulate', 'quit', 'sleep'].includes(params.get('tab'))) state.tab = params.get('tab');
+        } catch (e) {}
+      }
+      applyHashParams();
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+      }
+
+      const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+      const brl0 = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+      const n0 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
+      const n1 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+      const n2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+      const $ = (id) => document.getElementById(id);
+
+      const el = {
+        metaThemeColor: $('metaThemeColor'),
+        dynamicFavicon: $('dynamicFavicon'),
+        toast: $('toast'),
+        canPreview: $('canPreview'),
+        tabBtns: document.querySelectorAll('.tab-btn'),
+        tabSimulate: $('tabSimulate'),
+        tabQuit: $('tabQuit'),
+        tabSleep: $('tabSleep'),
+        canQty: $('canQty'),
+        unitBtns: document.querySelectorAll('.unit-btn'),
+        versionSelect: $('versionSelect'),
+        specQuickMeta: $('specQuickMeta'),
+        flavorPills: $('flavorPills'),
+        canPrice: $('canPrice'),
+        btnCard: $('btnCard'),
+        btnCopy: $('btnCopy'),
+        btnShareLink: $('btnShareLink'),
+        customStrip: $('customStrip'),
+        customMl: $('customMl'),
+        customCaf: $('customCaf'),
+        customSugar: $('customSugar'),
+        customKcal: $('customKcal'),
+        segBtns: document.querySelectorAll('.seg-btn'),
+        simRange: $('simRange'),
+        simDays: $('simDays'),
+        simPeriodLabel: $('simPeriodLabel'),
+        simSpecTag: $('simSpecTag'),
+        simMoney: $('simMoney'),
+        simMoneySub: $('simMoneySub'),
+        equivChips: $('equivChips'),
+        simCans: $('simCans'),
+        simCansSub: $('simCansSub'),
+        simVol: $('simVol'),
+        simVolSub: $('simVolSub'),
+        simCaf: $('simCaf'),
+        simCafSub: $('simCafSub'),
+        simSugar: $('simSugar'),
+        simSugarSub: $('simSugarSub'),
+        simKcal: $('simKcal'),
+        simKcalSub: $('simKcalSub'),
+        physHeight: $('physHeight'),
+        physHeightRef: $('physHeightRef'),
+        physSugarCount: $('physSugarCount'),
+        sugarPacksViz: $('sugarPacksViz'),
+        cafGaugeBox: $('cafGaugeBox'),
+        cafGaugeArc: $('cafGaugeArc'),
+        cafGaugeVal: $('cafGaugeVal'),
+        cafGaugeBadge: $('cafGaugeBadge'),
+        sugarGaugeBox: $('sugarGaugeBox'),
+        sugarGaugeArc: $('sugarGaugeArc'),
+        sugarGaugeVal: $('sugarGaugeVal'),
+        sugarGaugeBadge: $('sugarGaugeBadge'),
+        cdiRate: $('cdiRate'),
+        cdiMonthlyTag: $('cdiMonthlyTag'),
+        cdiChart: $('cdiChart'),
+        cdiSpent5: $('cdiSpent5'),
+        cdiInvest5: $('cdiInvest5'),
+        cdiInterest5: $('cdiInterest5'),
+        swapGrid: $('swapGrid'),
+        compBody: $('compBody'),
+        tDays: $('tDays'),
+        tHours: $('tHours'),
+        tMinutes: $('tMinutes'),
+        tSeconds: $('tSeconds'),
+        timerStatus: $('timerStatus'),
+        quitDate: $('quitDate'),
+        btnOpenRelapse: $('btnOpenRelapse'),
+        btnCelebrate: $('btnCelebrate'),
+        qMoney: $('qMoney'),
+        qCans: $('qCans'),
+        qCansSub: $('qCansSub'),
+        qCaf: $('qCaf'),
+        qCafSub: $('qCafSub'),
+        qSugar: $('qSugar'),
+        qSugarSub: $('qSugarSub'),
+        qKcal: $('qKcal'),
+        qKcalSub: $('qKcalSub'),
+        qVol: $('qVol'),
+        qVolSub: $('qVolSub'),
+        goalName: $('goalName'),
+        goalPrice: $('goalPrice'),
+        goalEta: $('goalEta'),
+        goalProgressLabel: $('goalProgressLabel'),
+        goalProgressPct: $('goalProgressPct'),
+        goalProgressFill: $('goalProgressFill'),
+        bestStreakMeta: $('bestStreakMeta'),
+        recordsList: $('recordsList'),
+        nextGoalLabel: $('nextGoalLabel'),
+        nextGoalTitle: $('nextGoalTitle'),
+        nextGoalPct: $('nextGoalPct'),
+        nextGoalFill: $('nextGoalFill'),
+        milestonesGrid: $('milestonesGrid'),
+        doseList: $('doseList'),
+        btnAddDose: $('btnAddDose'),
+        bedTime: $('bedTime'),
+        bedTimeLabel: $('bedTimeLabel'),
+        halfLife: $('halfLife'),
+        halfLifeLabel: $('halfLifeLabel'),
+        btnSyncDoses: $('btnSyncDoses'),
+        syncDoseHint: $('syncDoseHint'),
+        sleepMgAtBed: $('sleepMgAtBed'),
+        sleepVerdict: $('sleepVerdict'),
+        sleepPeakMg: $('sleepPeakMg'),
+        sleepPeakTime: $('sleepPeakTime'),
+        sleepCutoff: $('sleepCutoff'),
+        sleepFlavorMeta: $('sleepFlavorMeta'),
+        sleepChart: $('sleepChart'),
+        relapseModal: $('relapseModal'),
+        relapseCurrentInfo: $('relapseCurrentInfo'),
+        relapseNote: $('relapseNote'),
+        btnCancelRelapse: $('btnCancelRelapse'),
+        btnJustReset: $('btnJustReset'),
+        btnSaveRelapse: $('btnSaveRelapse'),
+        btnExportJson: $('btnExportJson'),
+        btnImportJson: $('btnImportJson'),
+        importFileInput: $('importFileInput')
+      };
+
+      let toastTimer = null;
+      function showToast(msg) {
+        el.toast.textContent = msg;
+        el.toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2600);
+      }
+
+      function hexToRgba(hex, alpha) {
+        const clean = hex.replace('#', '');
+        const r = parseInt(clean.slice(0, 2), 16);
+        const g = parseInt(clean.slice(2, 4), 16);
+        const b = parseInt(clean.slice(4, 6), 16);
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      }
+
+      function getSpec() {
+        const preset = PRESETS[state.version] || PRESETS.original;
+        if (state.version === 'custom') {
+          return {
+            ...preset,
+            ml: Math.max(1, Number(state.custom.ml) || 0),
+            caffeine: Math.max(0, Number(state.custom.caffeine) || 0),
+            sugar: Math.max(0, Number(state.custom.sugar) || 0),
+            kcal: Math.max(0, Number(state.custom.kcal) || 0)
+          };
+        }
+        return preset;
+      }
+
+      function getCansPerDay() {
+        const qty = Math.max(0, Number(state.canQty) || 0);
+        return state.unit === 'week' ? qty / 7 : qty;
+      }
+
+      function fmtCaf(mg) {
+        return mg >= 1000 ? `${n2.format(mg / 1000)} g` : `${n0.format(mg)} mg`;
+      }
+
+      function fmtSugar(g) {
+        return g >= 1000 ? `${n2.format(g / 1000)} kg` : `${n1.format(g)} g`;
+      }
+
+      function plural(val, sing, plur) {
+        return Math.abs(val - 1) < 0.001 ? sing : plur;
+      }
+
+      function fmtPeriodLabel(days) {
+        if (days === 1) return '1 dia';
+        if (days === 7) return '7 dias (1 semana)';
+        if (days === 30) return '30 dias (1 mês)';
+        if (days === 90) return '90 dias (3 meses)';
+        if (days === 180) return '180 dias (6 meses)';
+        if (days === 365) return '365 dias (1 ano)';
+        if (days === 1825) return '1.825 dias (5 anos)';
+        return `${n0.format(days)} dias`;
+      }
+
+      function applyTheme(spec) {
+        const root = document.documentElement;
+        root.style.setProperty('--accent', spec.accent);
+        root.style.setProperty('--accent-2', spec.accent2);
+        root.style.setProperty('--accent-dark', spec.dark);
+        root.style.setProperty('--accent-soft', hexToRgba(spec.accent, 0.14));
+        root.style.setProperty('--accent-glow', hexToRgba(spec.accent, 0.28));
+
+        // Update favicon dynamically
+        const encColor = encodeURIComponent(spec.accent);
+        el.dynamicFavicon.href = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f130f'/%3E%3Cpath d='M18 4L7 18h8l-1 10 11-14h-8l1-10z' fill='${encColor}'/%3E%3C/svg%3E`;
+        el.metaThemeColor.setAttribute('content', spec.dark);
+
+        // Render stylized SVG Can
+        el.canPreview.innerHTML = `
+          <svg viewBox="0 0 42 50" width="38" height="46">
+            <defs>
+              <linearGradient id="canShine" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="rgba(255,255,255,0.28)"/>
+                <stop offset="28%" stop-color="rgba(255,255,255,0.04)"/>
+                <stop offset="75%" stop-color="rgba(0,0,0,0.08)"/>
+                <stop offset="100%" stop-color="rgba(0,0,0,0.38)"/>
+              </linearGradient>
+            </defs>
+            <rect x="9" y="2" width="24" height="4" rx="2" fill="#9aa8a0"/>
+            <path d="M9 6 L33 6 L35 11 L35 43 Q35 47 30 47 L12 47 Q7 47 7 43 L7 11 Z" fill="${spec.canBody}" stroke="${spec.accent}" stroke-width="1.3"/>
+            <path d="M9 6 L33 6 L35 11 L35 43 Q35 47 30 47 L12 47 Q7 47 7 43 L7 11 Z" fill="url(#canShine)"/>
+            <path d="M14 17 L16 35 M21 15 L21 37 M28 17 L26 35" stroke="${spec.canText}" stroke-width="2.7" stroke-linecap="round"/>
+            <rect x="12" y="47" width="18" height="2" rx="1" fill="#7d8a82"/>
+          </svg>
+        `;
+      }
+
+      // Build static selectors & milestones once
+      function buildStaticControls() {
+        el.versionSelect.innerHTML = Object.entries(PRESETS).map(([key, p]) => {
+          const info = key === 'custom'
+            ? 'definir valores'
+            : `${p.caffeine}mg caf. • ${p.sugar}g aç. • ${p.kcal}kcal`;
+          return `<option value="${key}">${p.name} (${info})</option>`;
+        }).join('');
+
+        const pillKeys = ['original', 'zero_sugar', 'ultra_white', 'mango_loco', 'pacific_punch', 'ultra_paradise', 'ultra_violet', 'redbull'];
+        el.flavorPills.innerHTML = pillKeys.map((key) => {
+          const p = PRESETS[key];
+          return `
+            <button type="button" class="flavor-pill" data-flavor="${key}">
+              <span class="flavor-dot" style="background:${p.accent};"></span>
+              ${p.short}
+            </button>
+          `;
+        }).join('');
+
+        el.flavorPills.querySelectorAll('.flavor-pill').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.version = btn.dataset.flavor;
+            saveState();
+            syncUI();
+            renderAll();
+          });
+        });
+
+        // Build milestones DOM once (no per-second innerHTML thrashing!)
+        el.milestonesGrid.innerHTML = MILESTONES.map((m, idx) => `
+          <div class="milestone" data-m-idx="${idx}">
+            <div class="milestone-top">
+              <span>${m.label}</span>
+              <span class="milestone-badge" data-m-badge="${idx}">Meta</span>
+            </div>
+            <p class="milestone-science">${m.science}</p>
+            <span class="milestone-sub" data-m-sub="${idx}">—</span>
+          </div>
+        `).join('');
+      }
+
+      function syncUI() {
+        const spec = getSpec();
+        applyTheme(spec);
+
+        el.tabBtns.forEach((b) => {
+          const active = b.dataset.tab === state.tab;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-selected', String(active));
+        });
+        el.tabSimulate.classList.toggle('hidden', state.tab !== 'simulate');
+        el.tabQuit.classList.toggle('hidden', state.tab !== 'quit');
+        el.tabSleep.classList.toggle('hidden', state.tab !== 'sleep');
+
+        el.canQty.value = state.canQty;
+        el.unitBtns.forEach((b) => {
+          const active = b.dataset.unit === state.unit;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-pressed', String(active));
+        });
+
+        el.versionSelect.value = state.version;
+        el.specQuickMeta.textContent = `${spec.caffeine}mg caf. • ${spec.sugar}g aç. • ${spec.kcal}kcal`;
+        el.flavorPills.querySelectorAll('.flavor-pill').forEach((p) => {
+          p.classList.toggle('active', p.dataset.flavor === state.version);
+        });
+
+        el.customStrip.classList.toggle('visible', state.version === 'custom');
+        el.customMl.value = state.custom.ml;
+        el.customCaf.value = state.custom.caffeine;
+        el.customSugar.value = state.custom.sugar;
+        el.customKcal.value = state.custom.kcal;
+        el.canPrice.value = state.canPrice;
+
+        el.simDays.value = state.simDays;
+        el.simRange.value = Math.min(1825, Math.max(1, Number(state.simDays) || 1));
+        el.segBtns.forEach((b) => b.classList.toggle('active', Number(b.dataset.days) === Number(state.simDays)));
+
+        el.cdiRate.value = state.cdiRate;
+        el.quitDate.value = state.quitDate;
+        el.goalName.value = state.goalName;
+        el.goalPrice.value = state.goalPrice;
+        el.bedTime.value = state.bedTime;
+        el.bedTimeLabel.textContent = state.bedTime;
+        el.halfLife.value = state.halfLife;
+        el.halfLifeLabel.textContent = `${n1.format(state.halfLife)} horas`;
+      }
+
+      function computeEquivalents(money) {
+        if (money < 30) return [];
+        const picked = [];
+        // Find items where ratio is between 0.8 and 40, pick up to 3 varied ones
+        const candidates = EQUIV_ITEMS.filter((it) => money >= it.price * 0.85);
+        if (!candidates.length) return [];
+        const top = candidates.slice(-3).reverse();
+        top.forEach((item) => {
+          const count = money / item.price;
+          if (count >= 1.9) {
+            picked.push(`≈ ${n0.format(Math.floor(count))}× ${item.name}`);
+          } else {
+            picked.push(`≈ ${n1.format(count)} ${item.name}`);
+          }
+        });
+        return picked;
+      }
+
+      function updateGauge(arcEl, valEl, badgeEl, boxEl, value, maxRef, unitStr, thresholds) {
+        const arcLen = 194.8;
+        const ratio = Math.min(1, Math.max(0, value / maxRef));
+        arcEl.style.strokeDashoffset = (arcLen * (1 - ratio)).toFixed(1);
+        valEl.textContent = unitStr;
+
+        let level = 'ok';
+        let label = thresholds.okText;
+        let stroke = '#52d14e';
+
+        if (value > thresholds.danger) {
+          level = 'danger';
+          label = thresholds.dangerText;
+          stroke = '#ef4b57';
+        } else if (value > thresholds.warn) {
+          level = 'warn';
+          label = thresholds.warnText;
+          stroke = '#f5b031';
+        }
+
+        arcEl.setAttribute('stroke', stroke);
+        badgeEl.className = `gauge-badge badge-${level}`;
+        badgeEl.textContent = label;
+        boxEl.classList.remove('status-warn', 'status-danger');
+        if (level === 'warn') boxEl.classList.add('status-warn');
+        if (level === 'danger') boxEl.classList.add('status-danger');
+      }
+
+      function renderCdiChart(monthlyCost, annualRatePct) {
+        const rMonthly = Math.pow(1 + Math.max(0, annualRatePct) / 100, 1 / 12) - 1;
+        const pointsSpent = [];
+        const pointsInvest = [];
+        let invBalance = 0;
+
+        for (let m = 0; m <= 60; m++) {
+          if (m > 0) {
+            invBalance = (invBalance + monthlyCost) * (1 + rMonthly);
+          }
+          pointsSpent.push({ m, v: monthlyCost * m });
+          pointsInvest.push({ m, v: invBalance });
+        }
+
+        const maxVal = Math.max(100, pointsInvest[60].v * 1.08);
+        const W = 540, H = 175, padL = 56, padR = 16, padT = 14, padB = 28;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+
+        const xOf = (m) => padL + (m / 60) * plotW;
+        const yOf = (v) => padT + plotH - (v / maxVal) * plotH;
+
+        const pathOf = (arr) => arr.map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.m).toFixed(1)},${yOf(p.v).toFixed(1)}`).join(' ');
+        const areaInvest = `${pathOf(pointsInvest)} L${xOf(60).toFixed(1)},${(padT + plotH).toFixed(1)} L${padL},${(padT + plotH).toFixed(1)} Z`;
+
+        const gridLines = [0, 0.25, 0.5, 0.75, 1].map((f) => {
+          const y = yOf(maxVal * f);
+          const lbl = maxVal * f >= 1000 ? `${n1.format((maxVal * f) / 1000)}k` : n0.format(maxVal * f);
+          return `
+            <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3,3"/>
+            <text x="${padL - 8}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="#778974" font-size="10" font-weight="600">R$ ${lbl}</text>
+          `;
+        }).join('');
+
+        const yearLabels = [0, 12, 24, 36, 48, 60].map((m) => {
+          const x = xOf(m);
+          return `<text x="${x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#778974" font-size="10" font-weight="700">${m / 12}a</text>`;
+        }).join('');
+
+        const spec = getSpec();
+        el.cdiChart.innerHTML = `
+          <defs>
+            <linearGradient id="cdiAreaGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${spec.accent}" stop-opacity="0.32"/>
+              <stop offset="100%" stop-color="${spec.accent}" stop-opacity="0.01"/>
+            </linearGradient>
+          </defs>
+          ${gridLines}
+          ${yearLabels}
+          <path d="${areaInvest}" fill="url(#cdiAreaGrad)"/>
+          <path d="${pathOf(pointsSpent)}" fill="none" stroke="#6c7e69" stroke-width="2" stroke-dasharray="5,4"/>
+          <path d="${pathOf(pointsInvest)}" fill="none" stroke="${spec.accent}" stroke-width="2.8" stroke-linecap="round"/>
+          <circle cx="${xOf(60).toFixed(1)}" cy="${yOf(pointsInvest[60].v).toFixed(1)}" r="4.5" fill="${spec.accent}" stroke="#0f130f" stroke-width="2"/>
+          <circle cx="${xOf(60).toFixed(1)}" cy="${yOf(pointsSpent[60].v).toFixed(1)}" r="3.5" fill="#8b9e88" stroke="#0f130f" stroke-width="1.5"/>
+        `;
+
+        el.cdiMonthlyTag.textContent = `Aporte: ${brl.format(monthlyCost)}/mês`;
+        el.cdiSpent5.textContent = brl0.format(pointsSpent[60].v);
+        el.cdiInvest5.textContent = brl0.format(pointsInvest[60].v);
+        el.cdiInterest5.textContent = `+${brl0.format(Math.max(0, pointsInvest[60].v - pointsSpent[60].v))}`;
+      }
+
+      function renderSmartSwaps(spec, cpd, price) {
+        const annualCans = cpd * 365;
+        const annualMoney = annualCans * price;
+        const annualSugarKg = (annualCans * spec.sugar) / 1000;
+        const annualKcal = annualCans * spec.kcal;
+
+        const ultra = PRESETS.ultra_white;
+        let card1;
+        if (spec.sugar > 5) {
+          const cutSugar = annualSugarKg;
+          const cutKcal = Math.max(0, annualKcal - annualCans * ultra.kcal);
+          card1 = {
+            tag: 'Se trocar p/ Ultra Zero',
+            big: `-${n1.format(cutSugar)} kg açúcar`,
+            desc: `Mantém a cafeína e corta ${n0.format(cutKcal)} kcal/ano (≈ ${n1.format(cutKcal / 7700)} kg de gordura).`
+          };
+        } else {
+          const savedVsOrig = (annualCans * PRESETS.original.sugar) / 1000;
+          card1 = {
+            tag: 'Já escolheu Zero Açúcar',
+            big: `${n1.format(savedVsOrig)} kg evitados`,
+            desc: `Por escolher versão zero, você já deixa de ingerir ${n0.format(annualCans * 206)} kcal extras/ano.`
+          };
+        }
+
+        // Coffee swap: R$ 1,20 per cup equivalent (150mg = ~2 cups -> R$ 2,40/lata)
+        const coffeePerCan = (spec.caffeine / 80) * 1.1;
+        const coffeeSavings = Math.max(0, annualMoney - annualCans * coffeePerCan);
+        const card2 = {
+          tag: 'Se trocar p/ Café Coado',
+          big: `Economiza ${brl0.format(coffeeSavings)}`,
+          desc: `Mesma dose de cafeína em casa (~R$ 1,10/xícara) durante 1 ano.`
+        };
+
+        const halfMoney = annualMoney / 2;
+        const halfCans = annualCans / 2;
+        const card3 = {
+          tag: 'Se cortar pela metade',
+          big: `+${brl0.format(halfMoney)}/ano`,
+          desc: `Menos ${n0.format(halfCans)} latas e -${n1.format((halfCans * spec.caffeine) / 1000)} g de cafeína no ano.`
+        };
+
+        el.swapGrid.innerHTML = [card1, card2, card3].map((c) => `
+          <div class="swap-card">
+            <span class="swap-tag">${c.tag}</span>
+            <span class="swap-big">${c.big}</span>
+            <p class="swap-desc">${c.desc}</p>
+          </div>
+        `).join('');
+      }
+
+      function getHeightRef(meters) {
+        if (meters < 0.5) return 'Menor que um joelho';
+        if (meters < 1.8) return 'Quase a altura de uma pessoa';
+        if (meters < 4) return `≈ ${n1.format(meters / 1.75)}× a altura de uma pessoa`;
+        if (meters < 12) return `≈ um prédio de ${Math.max(1, Math.round(meters / 3))} andares`;
+        if (meters < 38) return `≈ um prédio de ${Math.round(meters / 3)} andares`;
+        if (meters < 100) return `≈ ${n1.format(meters / 38)}× o Cristo Redentor (38 m)`;
+        return `≈ ${n1.format(meters / 300)}× a Torre Eiffel (${Math.round(meters / 3)} andares!)`;
+      }
+
+      function renderSimulation() {
+        const spec = getSpec();
+        const cpd = getCansPerDay();
+        const price = Math.max(0, Number(state.canPrice) || 0);
+        const days = Math.max(1, Number(state.simDays) || 1);
+
+        const cans = cpd * days;
+        const money = cans * price;
+        const ml = cans * spec.ml;
+        const liters = ml / 1000;
+        const cafMg = cans * spec.caffeine;
+        const sugarG = cans * spec.sugar;
+        const kcal = cans * spec.kcal;
+
+        el.simPeriodLabel.textContent = fmtPeriodLabel(days);
+        el.simSpecTag.textContent = spec.name;
+        el.simMoney.textContent = brl.format(money);
+        el.simMoneySub.textContent = `Com base em ${brl.format(price)} por lata`;
+
+        const chips = computeEquivalents(money);
+        el.equivChips.innerHTML = chips.map((c) => `<span class="equiv-chip">${c}</span>`).join('');
+
+        el.simCans.textContent = cans >= 100 ? n0.format(cans) : n1.format(cans);
+        el.simCansSub.textContent = `${n2.format(cpd)} ${plural(cpd, 'lata', 'latas')} por dia`;
+        el.simVol.textContent = `${n1.format(liters)} L`;
+        el.simVolSub.textContent = `${n0.format(ml)} ml`;
+        el.simCaf.textContent = fmtCaf(cafMg);
+        el.simCafSub.textContent = `≈ ${n1.format(cafMg / 80)} xícaras de café (80 mg)`;
+        el.simSugar.textContent = fmtSugar(sugarG);
+        el.simSugarSub.textContent = sugarG <= 0 ? 'Zero açúcar' : `≈ ${n0.format(sugarG / 5)} colheres de chá`;
+        el.simKcal.textContent = `${n0.format(kcal)} kcal`;
+        el.simKcalSub.textContent = kcal <= 0
+          ? 'Praticamente zero calorias'
+          : `≈ ${n1.format(kcal / 7700)} kg de gordura • ${n0.format(kcal / 600)}h de corrida`;
+
+        // Physical scale
+        const heightMeters = (cans * (spec.heightCm || 15.7)) / 100;
+        el.physHeight.textContent = `${n1.format(heightMeters)} m`;
+        el.physHeightRef.textContent = getHeightRef(heightMeters);
+
+        const packs = sugarG / 1000;
+        el.physSugarCount.textContent = sugarG <= 0
+          ? '0 pacotes (Zero!)'
+          : `${n1.format(packs)} ${plural(Math.round(packs), 'pacote', 'pacotes')}`;
+        const visualCount = Math.min(18, Math.floor(packs));
+        let packsHtml = '';
+        for (let i = 0; i < visualCount; i++) packsHtml += '<span class="sugar-pack" title="1 kg de açúcar"></span>';
+        if (packs > 18) packsHtml += `<span class="sugar-more">+${n0.format(Math.floor(packs) - 18)}</span>`;
+        else if (packs > 0 && packs < 1) packsHtml = `<span class="kpi-sub">${n0.format(packs * 100)}% de 1 pacote de 1 kg</span>`;
+        el.sugarPacksViz.innerHTML = packsHtml;
+
+        // Risk Gauges
+        const dailyCaf = cpd * spec.caffeine;
+        updateGauge(
+          el.cafGaugeArc, el.cafGaugeVal, el.cafGaugeBadge, el.cafGaugeBox,
+          dailyCaf, 400, `${n0.format(dailyCaf)}`,
+          {
+            warn: 250,
+            danger: 400,
+            okText: 'Zona segura (≤ 250 mg)',
+            warnText: 'Moderado/Alto (250–400 mg)',
+            dangerText: 'Acima do limite seguro (400 mg)!'
+          }
+        );
+
+        const dailySugar = cpd * spec.sugar;
+        updateGauge(
+          el.sugarGaugeArc, el.sugarGaugeVal, el.sugarGaugeBadge, el.sugarGaugeBox,
+          dailySugar, 50, `${n0.format(dailySugar)}g`,
+          {
+            warn: 25,
+            danger: 50,
+            okText: dailySugar <= 0 ? 'Zero açúcar ✓' : 'Dentro do ideal OMS (≤ 25g)',
+            warnText: 'Acima do ideal OMS (25–50g)',
+            dangerText: 'Estoura limite máx. OMS (50g)!'
+          }
+        );
+
+        // CDI Chart
+        renderCdiChart(cpd * 30.4375 * price, Number(state.cdiRate) || 0);
+
+        // Smart Swaps
+        renderSmartSwaps(spec, cpd, price);
+
+        // Comparison Table
+        el.compBody.innerHTML = COMP_PERIODS.map((p) => {
+          const pc = cpd * p.days;
+          const isCurrent = p.days === days;
+          return `
+            <tr class="${isCurrent ? 'highlight-row' : ''}">
+              <td class="period-col">${p.label}</td>
+              <td class="num">${pc >= 100 ? n0.format(pc) : n1.format(pc)}</td>
+              <td class="num">${n1.format((pc * spec.ml) / 1000)} L</td>
+              <td class="num">${fmtCaf(pc * spec.caffeine)}</td>
+              <td class="num">${fmtSugar(pc * spec.sugar)}</td>
+              <td class="num">${n0.format(pc * spec.kcal)}</td>
+              <td class="num money-col">${brl.format(pc * price)}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // Render streak records
+      function renderRecords(currentDaysFloat) {
+        const allDurations = state.relapses.map((r) => r.daysFloat || 0);
+        const bestDays = Math.max(currentDaysFloat, ...allDurations, 0);
+        el.bestStreakMeta.textContent = `Melhor recorde: ${bestDays >= 1 ? n1.format(bestDays) + ' d' : n0.format(bestDays * 24) + ' h'}`;
+
+        if (!state.relapses.length) {
+          el.recordsList.innerHTML = `
+            <div class="record-row">
+              <strong>Nenhuma recaída registrada</strong>
+              <span>Sequência atual ativa 🔥</span>
+            </div>
+          `;
+          return;
+        }
+
+        el.recordsList.innerHTML = state.relapses.slice(0, 10).map((r) => {
+          const dStr = r.daysFloat >= 1 ? `${n1.format(r.daysFloat)} dias` : `${n0.format(r.daysFloat * 24)} horas`;
+          const dateStr = new Date(r.endedAt).toLocaleDateString('pt-BR');
+          return `
+            <div class="record-row">
+              <div>
+                <strong>${dStr}</strong>
+                <span>${r.note ? ' • ' + escapeHtml(r.note) : ''}</span>
+              </div>
+              <span>${dateStr}</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+      }
+
+      let lastMilestoneStateKey = '';
+
+      function renderQuitTimer(force = false) {
+        // Avoid wasted DOM work if tab is hidden (unless forced)
+        if (!force && state.tab !== 'quit') return;
+
+        const spec = getSpec();
+        const cpd = getCansPerDay();
+        const price = Math.max(0, Number(state.canPrice) || 0);
+
+        const startMs = new Date(state.quitDate).getTime();
+        const nowMs = Date.now();
+        const elapsedMs = Number.isNaN(startMs) ? 0 : Math.max(0, nowMs - startMs);
+
+        if (!Number.isNaN(startMs) && startMs > nowMs) {
+          el.timerStatus.textContent = 'A data escolhida está no futuro';
+        } else {
+          el.timerStatus.textContent = 'Atualizado a cada segundo';
+        }
+
+        const totalSec = Math.floor(elapsedMs / 1000);
+        const daysInt = Math.floor(totalSec / 86400);
+        const hours = Math.floor((totalSec % 86400) / 3600);
+        const mins = Math.floor((totalSec % 3600) / 60);
+        const secs = totalSec % 60;
+        const pad = (v) => String(v).padStart(2, '0');
+
+        el.tDays.textContent = n0.format(daysInt);
+        el.tHours.textContent = pad(hours);
+        el.tMinutes.textContent = pad(mins);
+        el.tSeconds.textContent = pad(secs);
+
+        const daysFloat = elapsedMs / 86400000;
+        const cans = cpd * daysFloat;
+        const money = cans * price;
+        const cafMg = cans * spec.caffeine;
+        const sugarG = cans * spec.sugar;
+        const kcal = cans * spec.kcal;
+        const ml = cans * spec.ml;
+
+        el.qMoney.textContent = brl.format(money);
+        el.qCans.textContent = cans >= 100 ? n0.format(cans) : n1.format(cans);
+        el.qCansSub.textContent = `${n2.format(cpd)} por dia`;
+        el.qCaf.textContent = fmtCaf(cafMg);
+        el.qCafSub.textContent = `≈ ${n1.format(cafMg / 80)} cafés`;
+        el.qSugar.textContent = fmtSugar(sugarG);
+        el.qSugarSub.textContent = sugarG <= 0 ? 'Zero açúcar' : `≈ ${n0.format(sugarG / 5)} colheres`;
+        el.qKcal.textContent = `${n0.format(kcal)} kcal`;
+        el.qKcalSub.textContent = `≈ ${n2.format(kcal / 7700)} kg gordura`;
+        el.qVol.textContent = `${n1.format(ml / 1000)} L`;
+        el.qVolSub.textContent = `${n0.format(ml)} ml`;
+
+        // Purchase Goal
+        const goalPrice = Math.max(1, Number(state.goalPrice) || 1);
+        const goalPct = Math.min(100, (money / goalPrice) * 100);
+        const dailyMoney = cpd * price;
+        el.goalProgressLabel.textContent = `${brl.format(money)} de ${brl.format(goalPrice)} (${state.goalName || 'Sua meta'})`;
+        el.goalProgressPct.textContent = `${n1.format(goalPct)}%`;
+        el.goalProgressFill.style.width = `${goalPct}%`;
+        if (money >= goalPrice) {
+          el.goalEta.textContent = 'Meta alcançada! 🎉';
+        } else if (dailyMoney <= 0) {
+          el.goalEta.textContent = 'Defina consumo e preço';
+        } else {
+          const daysLeft = (goalPrice - money) / dailyMoney;
+          const etaDate = new Date(nowMs + daysLeft * 86400000);
+          el.goalEta.textContent = `Faltam ~${n0.format(Math.ceil(daysLeft))}d (${etaDate.toLocaleDateString('pt-BR')})`;
+        }
+
+        // Next milestone progress
+        const nextGoal = MILESTONES.find((m) => daysFloat < m.days) || MILESTONES[MILESTONES.length - 1];
+        const pct = Math.min(100, (daysFloat / nextGoal.days) * 100);
+        el.nextGoalLabel.textContent = daysFloat >= 365 ? 'Todas as metas concluídas!' : `Próxima meta: ${nextGoal.label}`;
+        el.nextGoalTitle.textContent = daysFloat >= 365 ? '1 ano ou mais sem Monster 🏆' : `Rumo a ${nextGoal.label}`;
+        el.nextGoalPct.textContent = `${n1.format(pct)}%`;
+        el.nextGoalFill.style.width = `${pct}%`;
+
+        // Update milestones in-place only when minute changes or forced
+        const mKey = `${Math.floor(totalSec / 60)}-${state.quitDate}`;
+        if (force || mKey !== lastMilestoneStateKey) {
+          lastMilestoneStateKey = mKey;
+          let newlyReached = false;
+
+          MILESTONES.forEach((m, idx) => {
+            const done = daysFloat >= m.days;
+            const remaining = Math.max(0, m.days - daysFloat);
+            const card = el.milestonesGrid.querySelector(`[data-m-idx="${idx}"]`);
+            const badge = el.milestonesGrid.querySelector(`[data-m-badge="${idx}"]`);
+            const sub = el.milestonesGrid.querySelector(`[data-m-sub="${idx}"]`);
+
+            if (card) card.classList.toggle('done', done);
+            if (badge) badge.textContent = done ? '✓ Concluído' : 'Meta';
+            if (sub) {
+              sub.textContent = done
+                ? 'Marco atingido!'
+                : `Faltam ${remaining >= 1 ? n1.format(remaining) + ' dias' : n0.format(Math.ceil(remaining * 24)) + ' horas'}`;
+            }
+
+            if (done && !state.celebratedMilestones.includes(m.days)) {
+              state.celebratedMilestones.push(m.days);
+              if (!force) newlyReached = true;
+            }
+          });
+
+          if (newlyReached) {
+            saveState();
+            launchConfetti();
+            showToast('🏆 Novo marco sem Monster alcançado!');
+          }
+
+          renderRecords(daysFloat);
+        }
+      }
+
+      // TAB 3: CAFFEINE & SLEEP PHARMACOKINETICS
+      function parseTimeToHours(str) {
+        if (!str || !str.includes(':')) return 12;
+        const [h, m] = str.split(':').map(Number);
+        return (h || 0) + (m || 0) / 60;
+      }
+
+      function formatHoursToTime(h) {
+        const norm = ((h % 24) + 24) % 24;
+        const hrs = Math.floor(norm);
+        const mins = Math.round((norm - hrs) * 60) % 60;
+        return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+      }
+
+      function renderDoseControls() {
+        el.doseList.innerHTML = state.doses.map((d, idx) => `
+          <div class="dose-row">
+            <input type="time" value="${d.time}" data-dose-time="${idx}" aria-label="Horário da dose ${idx + 1}" />
+            <input type="number" min="0.5" max="10" step="0.5" value="${d.cans}" data-dose-cans="${idx}" aria-label="Latas na dose ${idx + 1}" />
+            <button type="button" class="btn-danger-ghost btn-icon" style="width:36px; height:40px;" data-dose-del="${idx}" title="Remover horário" aria-label="Remover horário">×</button>
+          </div>
+        `).join('');
+
+        el.doseList.querySelectorAll('[data-dose-time]').forEach((inp) => {
+          inp.addEventListener('input', () => {
+            state.doses[Number(inp.dataset.doseTime)].time = inp.value;
+            saveState();
+            renderSleepChart();
+          });
+        });
+
+        el.doseList.querySelectorAll('[data-dose-cans]').forEach((inp) => {
+          inp.addEventListener('input', () => {
+            state.doses[Number(inp.dataset.doseCans)].cans = Math.max(0.5, Number(inp.value) || 0.5);
+            saveState();
+            renderSleepChart();
+          });
+        });
+
+        el.doseList.querySelectorAll('[data-dose-del]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (state.doses.length <= 1) return showToast('Mantenha pelo menos 1 horário');
+            state.doses.splice(Number(btn.dataset.doseDel), 1);
+            saveState();
+            renderDoseControls();
+            renderSleepChart();
+          });
+        });
+      }
+
+      function renderSleepChart() {
+        const spec = getSpec();
+        const halfLife = Math.max(2, Number(state.halfLife) || 5);
+        const bedRaw = parseTimeToHours(state.bedTime);
+        // Bedtime in timeline [6:00 .. 30:00 (06:00 next day)]
+        const startHour = 6;
+        const endHour = 30;
+        const bedHour = bedRaw < startHour ? bedRaw + 24 : bedRaw;
+
+        const cpd = getCansPerDay();
+        const suggestedCount = Math.max(1, Math.min(5, Math.round(cpd)));
+        el.syncDoseHint.textContent = `${suggestedCount} ${plural(suggestedCount, 'lata', 'latas')}`;
+        el.sleepFlavorMeta.textContent = `${spec.caffeine} mg por lata (${spec.short})`;
+
+        // Compute caffeine active mg at timeline hour t
+        function cafAt(t) {
+          let total = 0;
+          state.doses.forEach((d) => {
+            let dtStart = parseTimeToHours(d.time);
+            if (dtStart < startHour) dtStart += 24;
+            const dt = t - dtStart;
+            if (dt < 0) return;
+            const doseMg = (Number(d.cans) || 0) * spec.caffeine;
+            // Smooth absorption over 45 min (0.75h) then exponential half-life decay
+            const absorb = dt < 0.75 ? Math.sin((dt / 0.75) * (Math.PI / 2)) : 1;
+            const decayT = Math.max(0, dt - 0.5);
+            total += doseMg * absorb * Math.pow(0.5, decayT / halfLife);
+          });
+          return total;
+        }
+
+        const samples = [];
+        let peakMg = 0;
+        let peakT = startHour;
+        for (let t = startHour; t <= endHour; t += 0.25) {
+          const mg = cafAt(t);
+          samples.push({ t, mg });
+          if (mg > peakMg) {
+            peakMg = mg;
+            peakT = t;
+          }
+        }
+
+        const mgAtBed = cafAt(bedHour);
+
+        // Cutoff hour for 1 can to reach <= 50mg at bedtime
+        let cutoffText = 'Qualquer hora';
+        if (spec.caffeine > 50) {
+          const hoursNeeded = halfLife * Math.log2(spec.caffeine / 50) + 0.5;
+          cutoffText = formatHoursToTime(bedHour - hoursNeeded);
+        }
+
+        el.sleepMgAtBed.textContent = `${n0.format(mgAtBed)} mg`;
+        if (mgAtBed <= 50) {
+          el.sleepMgAtBed.style.color = '#52d14e';
+          el.sleepVerdict.textContent = 'Ótimo! Zona tranquila para sono profundo (< 50 mg)';
+        } else if (mgAtBed <= 100) {
+          el.sleepMgAtBed.style.color = '#f5b031';
+          el.sleepVerdict.textContent = 'Atenção: pode reduzir a qualidade do sono profundo';
+        } else {
+          el.sleepMgAtBed.style.color = '#ef4b57';
+          el.sleepVerdict.textContent = 'Alerta: cafeína alta demais para dormir bem!';
+        }
+
+        el.sleepPeakMg.textContent = `${n0.format(peakMg)} mg`;
+        el.sleepPeakTime.textContent = `pico às ${formatHoursToTime(peakT)}`;
+        el.sleepCutoff.textContent = cutoffText;
+
+        // Draw SVG chart
+        const W = 640, H = 245, padL = 48, padR = 18, padT = 18, padB = 30;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        const maxY = Math.max(200, Math.ceil((Math.max(peakMg, 160) * 1.15) / 50) * 50);
+
+        const xOf = (t) => padL + ((t - startHour) / (endHour - startHour)) * plotW;
+        const yOf = (mg) => padT + plotH - (mg / maxY) * plotH;
+
+        const linePath = samples.map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.t).toFixed(1)},${yOf(p.mg).toFixed(1)}`).join(' ');
+        const areaPath = `${linePath} L${xOf(endHour).toFixed(1)},${(padT + plotH).toFixed(1)} L${padL},${(padT + plotH).toFixed(1)} Z`;
+
+        const yTicks = [0, 50, Math.round(maxY * 0.5), maxY].map((v) => {
+          const y = yOf(v);
+          return `
+            <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3,3"/>
+            <text x="${padL - 8}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="#778974" font-size="10" font-weight="600">${v}</text>
+          `;
+        }).join('');
+
+        const xTicks = [6, 9, 12, 15, 18, 21, 24, 27, 30].map((h) => {
+          const x = xOf(h);
+          return `<text x="${x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#778974" font-size="10" font-weight="700">${formatHoursToTime(h)}</text>`;
+        }).join('');
+
+        const safeY = yOf(50);
+        const bedX = xOf(bedHour);
+        const bedY = yOf(mgAtBed);
+
+        const doseMarkers = state.doses.map((d) => {
+          let t = parseTimeToHours(d.time);
+          if (t < startHour) t += 24;
+          const x = xOf(t);
+          return `<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${padT + plotH}" stroke="${spec.accent}" stroke-opacity="0.3" stroke-dasharray="2,3"/>`;
+        }).join('');
+
+        el.sleepChart.innerHTML = `
+          <defs>
+            <linearGradient id="sleepArea" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${spec.accent}" stop-opacity="0.35"/>
+              <stop offset="100%" stop-color="${spec.accent}" stop-opacity="0.02"/>
+            </linearGradient>
+          </defs>
+          <rect x="${padL}" y="${safeY.toFixed(1)}" width="${plotW}" height="${(padT + plotH - safeY).toFixed(1)}" fill="rgba(82, 209, 78, 0.08)"/>
+          ${yTicks}
+          ${xTicks}
+          ${doseMarkers}
+          <line x1="${padL}" y1="${safeY.toFixed(1)}" x2="${W - padR}" y2="${safeY.toFixed(1)}" stroke="#52d14e" stroke-opacity="0.45" stroke-dasharray="4,4"/>
+          <path d="${areaPath}" fill="url(#sleepArea)"/>
+          <path d="${linePath}" fill="none" stroke="${spec.accent}" stroke-width="2.8" stroke-linecap="round"/>
+          <line x1="${bedX.toFixed(1)}" y1="${padT}" x2="${bedX.toFixed(1)}" y2="${padT + plotH}" stroke="#a855f7" stroke-width="2" stroke-dasharray="5,4"/>
+          <circle cx="${bedX.toFixed(1)}" cy="${bedY.toFixed(1)}" r="5.5" fill="#a855f7" stroke="#0f130f" stroke-width="2"/>
+          <rect x="${Math.min(W - 110, Math.max(padL + 4, bedX - 46)).toFixed(1)}" y="${Math.max(padT + 2, bedY - 28).toFixed(1)}" width="94" height="20" rx="5" fill="#171222" stroke="#a855f7"/>
+          <text x="${Math.min(W - 63, Math.max(padL + 51, bedX + 1)).toFixed(1)}" y="${Math.max(padT + 15, bedY - 15).toFixed(1)}" text-anchor="middle" fill="#e9d5ff" font-size="10.5" font-weight="700">Dormir: ${n0.format(mgAtBed)} mg</text>
+        `;
+      }
+
+      function renderAll() {
+        renderSimulation();
+        renderQuitTimer(true);
+        renderSleepChart();
+      }
+
+      // Clipboard helper (modern + fallback)
+      async function copyText(text, successMsg) {
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+          }
+          showToast(successMsg);
+        } catch (e) {
+          showToast('Não foi possível copiar automaticamente');
+        }
+      }
+
+      function copySummary() {
+        const spec = getSpec();
+        const cpd = getCansPerDay();
+        const price = Math.max(0, Number(state.canPrice) || 0);
+        const isQuit = state.tab === 'quit';
+
+        let days = Math.max(1, Number(state.simDays) || 1);
+        let title = '⚡ Simulação — Calculadora de Monster';
+        let periodText = fmtPeriodLabel(days);
+        let moneyLabel = 'Gasto';
+        let cansLabel = 'consumidas';
+
+        if (isQuit) {
+          const startMs = new Date(state.quitDate).getTime();
+          const elapsedMs = Number.isNaN(startMs) ? 0 : Math.max(0, Date.now() - startMs);
+          days = elapsedMs / 86400000;
+          title = '🏆 Meu Tempo Sem Monster';
+          periodText = `${el.tDays.textContent}d ${el.tHours.textContent}h ${el.tMinutes.textContent}min`;
+          moneyLabel = 'Economizado';
+          cansLabel = 'evitadas';
+        }
+
+        const cans = cpd * days;
+        const money = cans * price;
+        const liters = (cans * spec.ml) / 1000;
+        const cafMg = cans * spec.caffeine;
+        const sugarG = cans * spec.sugar;
+        const kcal = cans * spec.kcal;
+
+        const text = [
+          title,
+          `━━━━━━━━━━━━━━━━`,
+          `⏱ Período: ${periodText}`,
+          `🥫 Lata: ${spec.name}`,
+          `💰 ${moneyLabel}: ${brl.format(money)}`,
+          `📦 Latas ${cansLabel}: ${n1.format(cans)}`,
+          `💧 Volume: ${n1.format(liters)} L`,
+          `☕ Cafeína: ${fmtCaf(cafMg)} (≈ ${n1.format(cafMg / 80)} xícaras de café)`,
+          `🧊 Açúcar: ${fmtSugar(sugarG)} (≈ ${n0.format(sugarG / 5)} colheres de chá)`,
+          `🔥 Calorias: ${n0.format(kcal)} kcal`
+        ].join('\n');
+
+        copyText(text, '📋 Resumo copiado!');
+      }
+
+      function shareUrl() {
+        const params = new URLSearchParams({
+          ver: state.version,
+          qty: state.canQty,
+          unit: state.unit,
+          price: state.canPrice,
+          days: state.simDays,
+          tab: state.tab
+        });
+        const base = location.href.split('#')[0];
+        const url = `${base}#${params.toString()}`;
+        history.replaceState(null, '', `#${params.toString()}`);
+        copyText(url, '🔗 Link da simulação copiado!');
+      }
+
+      // Generate PNG Share Card via pure Canvas
+      function downloadPngCard() {
+        const spec = getSpec();
+        const cpd = getCansPerDay();
+        const price = Math.max(0, Number(state.canPrice) || 0);
+        const isQuit = state.tab === 'quit';
+
+        let days = Math.max(1, Number(state.simDays) || 1);
+        let badgeText = 'SIMULAÇÃO DE CONSUMO';
+        let periodText = fmtPeriodLabel(days);
+        let heroLabel = 'GASTO ESTIMADO NO PERÍODO';
+
+        if (isQuit) {
+          const startMs = new Date(state.quitDate).getTime();
+          const elapsedMs = Number.isNaN(startMs) ? 0 : Math.max(0, Date.now() - startMs);
+          days = elapsedMs / 86400000;
+          badgeText = 'TEMPO SEM MONSTER';
+          periodText = `${el.tDays.textContent} DIAS • ${el.tHours.textContent}H ${el.tMinutes.textContent}M`;
+          heroLabel = 'DINHEIRO ECONOMIZADO';
+        }
+
+        const cans = cpd * days;
+        const money = cans * price;
+        const liters = (cans * spec.ml) / 1000;
+        const cafMg = cans * spec.caffeine;
+        const sugarG = cans * spec.sugar;
+        const kcal = cans * spec.kcal;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = 1080;
+        canvas.height = 1350;
+        const ctx = canvas.getContext('2d');
+
+        // Background
+        ctx.fillStyle = '#0d110d';
+        ctx.fillRect(0, 0, 1080, 1350);
+
+        // Ambient radial glow
+        const grad = ctx.createRadialGradient(540, 180, 40, 540, 280, 760);
+        grad.addColorStop(0, hexToRgba(spec.accent, 0.32));
+        grad.addColorStop(1, 'rgba(13,17,13,0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 1080, 1350);
+
+        // Subtle grid
+        ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x < 1080; x += 48) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 1350); ctx.stroke(); }
+        for (let y = 0; y < 1350; y += 48) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(1080, y); ctx.stroke(); }
+
+        // Outer Frame
+        roundRect(ctx, 56, 56, 968, 1238, 36);
+        ctx.fillStyle = 'rgba(24, 31, 24, 0.88)';
+        ctx.fill();
+        ctx.strokeStyle = hexToRgba(spec.accent, 0.55);
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // Top Badge
+        roundRect(ctx, 108, 112, 370, 52, 26);
+        ctx.fillStyle = hexToRgba(spec.accent, 0.18);
+        ctx.fill();
+        ctx.fillStyle = spec.accent;
+        ctx.font = '800 22px Inter, sans-serif';
+        ctx.fillText(`⚡ ${badgeText}`, 136, 146);
+
+        // Title & Flavor
+        ctx.fillStyle = '#f2f6f0';
+        ctx.font = '800 74px "Barlow Condensed", Inter, sans-serif';
+        ctx.fillText(periodText.toUpperCase(), 108, 255);
+
+        ctx.fillStyle = '#9eb09b';
+        ctx.font = '600 28px Inter, sans-serif';
+        ctx.fillText(`${spec.name}  •  ${n2.format(cpd)} lata(s)/dia`, 108, 305);
+
+        // Hero Card
+        roundRect(ctx, 108, 358, 864, 240, 28);
+        ctx.fillStyle = '#0e130e';
+        ctx.fill();
+        ctx.strokeStyle = spec.accent;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.fillStyle = '#9eb09b';
+        ctx.font = '700 24px Inter, sans-serif';
+        ctx.fillText(heroLabel, 148, 418);
+
+        ctx.fillStyle = spec.accent;
+        ctx.font = '800 116px "Barlow Condensed", Inter, sans-serif';
+        ctx.fillText(brl.format(money), 148, 535);
+
+        ctx.fillStyle = '#8fa18c';
+        ctx.font = '600 24px Inter, sans-serif';
+        const eq = computeEquivalents(money)[0] || `Com base em ${brl.format(price)} por lata`;
+        ctx.fillText(eq, 148, 574);
+
+        // 4 Stat boxes
+        const stats = [
+          { label: isQuit ? 'LATAS EVITADAS' : 'LATAS CONSUMIDAS', val: cans >= 100 ? n0.format(cans) : n1.format(cans), sub: `${n1.format(liters)} litros` },
+          { label: isQuit ? 'CAFEÍNA EVITADA' : 'CAFEÍNA TOTAL', val: fmtCaf(cafMg), sub: `≈ ${n1.format(cafMg / 80)} cafés` },
+          { label: isQuit ? 'AÇÚCAR EVITADO' : 'AÇÚCAR TOTAL', val: fmtSugar(sugarG), sub: sugarG <= 0 ? 'Zero açúcar' : `≈ ${n0.format(sugarG / 5)} colheres` },
+          { label: isQuit ? 'CALORIAS EVITADAS' : 'CALORIAS TOTAIS', val: `${n0.format(kcal)} kcal`, sub: `≈ ${n1.format(kcal / 7700)} kg gordura` }
+        ];
+
+        stats.forEach((s, i) => {
+          const col = i % 2;
+          const row = Math.floor(i / 2);
+          const x = 108 + col * 448;
+          const y = 636 + row * 240;
+
+          roundRect(ctx, x, y, 416, 208, 24);
+          ctx.fillStyle = '#111711';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.fillStyle = '#8fa18c';
+          ctx.font = '700 20px Inter, sans-serif';
+          ctx.fillText(s.label, x + 32, y + 52);
+
+          ctx.fillStyle = '#f2f6f0';
+          ctx.font = '800 68px "Barlow Condensed", Inter, sans-serif';
+          ctx.fillText(s.val, x + 32, y + 132);
+
+          ctx.fillStyle = '#6f806c';
+          ctx.font = '600 22px Inter, sans-serif';
+          ctx.fillText(s.sub, x + 32, y + 174);
+        });
+
+        // Footer
+        ctx.fillStyle = '#6f806c';
+        ctx.font = '600 22px Inter, sans-serif';
+        ctx.fillText('CALCULADORA DE MONSTER  •  GERADO EM ' + new Date().toLocaleDateString('pt-BR'), 108, 1230);
+
+        const link = document.createElement('a');
+        link.download = isQuit ? 'tempo-sem-monster.png' : 'simulacao-monster.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('🖼️ Card PNG baixado!');
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      // Confetti in Canvas
+      function launchConfetti() {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const canvas = $('confettiCanvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        const spec = getSpec();
+        const colors = [spec.accent, spec.accent2, '#ffffff', '#f5b031', '#38bdf8'];
+        const particles = Array.from({ length: 95 }, () => ({
+          x: canvas.width * (0.2 + Math.random() * 0.6),
+          y: canvas.height * 0.3,
+          vx: (Math.random() - 0.5) * 14,
+          vy: -Math.random() * 13 - 4,
+          size: 5 + Math.random() * 6,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.25,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          life: 1
+        }));
+
+        let frame = 0;
+        function tick() {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          let alive = false;
+          particles.forEach((p) => {
+            if (p.life <= 0) return;
+            alive = true;
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.34;
+            p.vx *= 0.99;
+            p.rot += p.vrot;
+            p.life -= 0.012;
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+            ctx.restore();
+          });
+          frame++;
+          if (alive && frame < 140) requestAnimationFrame(tick);
+          else ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+        requestAnimationFrame(tick);
+      }
+
+      // Event Wiring
+      el.tabBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.tab = btn.dataset.tab;
+          saveState();
+          syncUI();
+          renderAll();
+        });
+      });
+
+      el.canQty.addEventListener('input', () => {
+        state.canQty = el.canQty.value;
+        saveState();
+        renderAll();
+      });
+
+      el.unitBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.unit = btn.dataset.unit;
+          saveState();
+          syncUI();
+          renderAll();
+        });
+      });
+
+      el.versionSelect.addEventListener('change', () => {
+        state.version = el.versionSelect.value;
+        saveState();
+        syncUI();
+        renderAll();
+      });
+
+      [
+        ['customMl', 'ml'],
+        ['customCaf', 'caffeine'],
+        ['customSugar', 'sugar'],
+        ['customKcal', 'kcal']
+      ].forEach(([id, key]) => {
+        el[id].addEventListener('input', () => {
+          state.custom[key] = el[id].value;
+          saveState();
+          syncUI();
+          renderAll();
+        });
+      });
+
+      el.canPrice.addEventListener('input', () => {
+        state.canPrice = el.canPrice.value;
+        saveState();
+        renderAll();
+      });
+
+      el.segBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.simDays = Number(btn.dataset.days);
+          saveState();
+          syncUI();
+          renderSimulation();
+        });
+      });
+
+      el.simRange.addEventListener('input', () => {
+        state.simDays = Number(el.simRange.value);
+        saveState();
+        el.simDays.value = state.simDays;
+        el.segBtns.forEach((b) => b.classList.toggle('active', Number(b.dataset.days) === state.simDays));
+        renderSimulation();
+      });
+
+      el.simDays.addEventListener('input', () => {
+        state.simDays = Math.min(3650, Math.max(1, Number(el.simDays.value) || 1));
+        saveState();
+        el.simRange.value = Math.min(1825, state.simDays);
+        el.segBtns.forEach((b) => b.classList.toggle('active', Number(b.dataset.days) === state.simDays));
+        renderSimulation();
+      });
+
+      el.cdiRate.addEventListener('input', () => {
+        state.cdiRate = Number(el.cdiRate.value) || 0;
+        saveState();
+        renderSimulation();
+      });
+
+      el.quitDate.addEventListener('input', () => {
+        state.quitDate = el.quitDate.value;
+        state.celebratedMilestones = [];
+        saveState();
+        renderQuitTimer(true);
+      });
+
+      el.goalName.addEventListener('input', () => {
+        state.goalName = el.goalName.value;
+        saveState();
+        renderQuitTimer(true);
+      });
+
+      el.goalPrice.addEventListener('input', () => {
+        state.goalPrice = Number(el.goalPrice.value) || 1;
+        saveState();
+        renderQuitTimer(true);
+      });
+
+      // Relapse Modal
+      el.btnOpenRelapse.addEventListener('click', () => {
+        const startMs = new Date(state.quitDate).getTime();
+        const daysFloat = Number.isNaN(startMs) ? 0 : Math.max(0, (Date.now() - startMs) / 86400000);
+        el.relapseCurrentInfo.textContent = `Sua sequência atual é de ${daysFloat >= 1 ? n1.format(daysFloat) + ' dias' : n0.format(daysFloat * 24) + ' horas'}. Você pode salvar no histórico de recordes antes de reiniciar.`;
+        el.relapseNote.value = '';
+        el.relapseModal.classList.remove('hidden');
+      });
+
+      el.btnCancelRelapse.addEventListener('click', () => el.relapseModal.classList.add('hidden'));
+      el.relapseModal.addEventListener('click', (e) => {
+        if (e.target === el.relapseModal) el.relapseModal.classList.add('hidden');
+      });
+
+      el.btnJustReset.addEventListener('click', () => {
+        state.quitDate = formatDateTimeLocal(new Date());
+        state.celebratedMilestones = [];
+        saveState();
+        syncUI();
+        renderQuitTimer(true);
+        el.relapseModal.classList.add('hidden');
+        showToast('↺ Cronômetro reiniciado para agora');
+      });
+
+      el.btnSaveRelapse.addEventListener('click', () => {
+        const startMs = new Date(state.quitDate).getTime();
+        const daysFloat = Number.isNaN(startMs) ? 0 : Math.max(0, (Date.now() - startMs) / 86400000);
+        state.relapses.unshift({
+          daysFloat,
+          endedAt: Date.now(),
+          note: el.relapseNote.value.trim()
+        });
+        state.relapses = state.relapses.slice(0, 30);
+        state.quitDate = formatDateTimeLocal(new Date());
+        state.celebratedMilestones = [];
+        saveState();
+        syncUI();
+        renderQuitTimer(true);
+        el.relapseModal.classList.add('hidden');
+        showToast('📝 Sequência salva no histórico. Novo recomeço!');
+      });
+
+      el.btnCelebrate.addEventListener('click', () => {
+        launchConfetti();
+        showToast('🔥 Segue firme sem Monster!');
+      });
+
+      // Sleep controls
+      el.btnAddDose.addEventListener('click', () => {
+        if (state.doses.length >= 8) return showToast('Máximo de 8 horários por dia');
+        state.doses.push({ time: '16:00', cans: 1 });
+        saveState();
+        renderDoseControls();
+        renderSleepChart();
+      });
+
+      el.bedTime.addEventListener('input', () => {
+        state.bedTime = el.bedTime.value || '23:00';
+        el.bedTimeLabel.textContent = state.bedTime;
+        saveState();
+        renderSleepChart();
+      });
+
+      el.halfLife.addEventListener('input', () => {
+        state.halfLife = Number(el.halfLife.value) || 5;
+        el.halfLifeLabel.textContent = `${n1.format(state.halfLife)} horas`;
+        saveState();
+        renderSleepChart();
+      });
+
+      el.btnSyncDoses.addEventListener('click', () => {
+        const count = Math.max(1, Math.min(5, Math.round(getCansPerDay())));
+        const presetsByCount = {
+          1: [{ time: '14:00', cans: 1 }],
+          2: [{ time: '09:30', cans: 1 }, { time: '15:00', cans: 1 }],
+          3: [{ time: '08:30', cans: 1 }, { time: '13:30', cans: 1 }, { time: '17:30', cans: 1 }],
+          4: [{ time: '08:00', cans: 1 }, { time: '11:30', cans: 1 }, { time: '15:00', cans: 1 }, { time: '18:30', cans: 1 }],
+          5: [{ time: '08:00', cans: 1 }, { time: '10:30', cans: 1 }, { time: '13:30', cans: 1 }, { time: '16:00', cans: 1 }, { time: '19:00', cans: 1 }]
+        };
+        state.doses = structuredCloneSafe(presetsByCount[count]);
+        saveState();
+        renderDoseControls();
+        renderSleepChart();
+        showToast('Horários sincronizados com seu consumo diário');
+      });
+
+      // Export / Import JSON
+      el.btnExportJson.addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `backup-calculadora-monster-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('💾 Backup JSON exportado!');
+      });
+
+      el.btnImportJson.addEventListener('click', () => el.importFileInput.click());
+      el.importFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            state = {
+              ...structuredCloneSafe(defaultState),
+              ...parsed,
+              custom: { ...defaultState.custom, ...(parsed.custom || {}) }
+            };
+            saveState();
+            syncUI();
+            renderDoseControls();
+            renderAll();
+            showToast('✅ Backup importado com sucesso!');
+          } catch (err) {
+            showToast('Arquivo JSON inválido');
+          }
+        };
+        reader.readAsText(file);
+        el.importFileInput.value = '';
+      });
+
+      el.btnCopy.addEventListener('click', copySummary);
+      el.btnShareLink.addEventListener('click', shareUrl);
+      el.btnCard.addEventListener('click', downloadPngCard);
+
+      // Init
+      buildStaticControls();
+      syncUI();
+      renderDoseControls();
+      renderAll();
+      setInterval(() => renderQuitTimer(false), 1000);
+    })();
+  </script>
+</body>
+</html>
